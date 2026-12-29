@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.4</version>
+        <version>3.5.9</version>
         <relativePath/>
     </parent>
 
@@ -21,24 +21,13 @@
         <java.version>21</java.version>
         <spring-ai.version>1.0.0-M3</spring-ai.version>
         <testcontainers.version>1.20.1</testcontainers.version>
-        <tika.version>2.9.2</tika.version>
+        <tika.version>3.2.3</tika.version>
         <pdfbox.version>3.0.2</pdfbox.version>
         <jjwt.version>0.12.6</jjwt.version>
         <minio.version>8.5.11</minio.version>
         <springdoc.version>2.6.0</springdoc.version>
     </properties>
 
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-bom</artifactId>
-                <version>${spring-ai.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <dependencies>
         <!-- Spring Boot Core -->
@@ -109,13 +98,13 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- AI — Spring AI OpenAI (configurable provider) -->
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-openai-spring-boot-starter</artifactId>
-        </dependency>
 
         <!-- Document parsing -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parser-microsoft-module</artifactId>
+            <version>${tika.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-core</artifactId>
@@ -123,13 +112,8 @@
         </dependency>
         <dependency>
             <groupId>org.apache.tika</groupId>
-            <artifactId>tika-parsers-standard-package</artifactId>
+            <artifactId>tika-parser-pdf-module</artifactId>
             <version>${tika.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox</artifactId>
-            <version>${pdfbox.version}</version>
         </dependency>
 
         <!-- Object storage (MinIO / S3-compatible) -->
@@ -199,14 +183,4 @@
         </plugins>
     </build>
 
-    <repositories>
-        <repository>
-            <id>spring-milestones</id>
-            <name>Spring Milestones</name>
-            <url>https://repo.spring.io/milestone</url>
-            <snapshots>
-                <enabled>false</enabled>
-            </snapshots>
-        </repository>
-    </repositories>
 </project>

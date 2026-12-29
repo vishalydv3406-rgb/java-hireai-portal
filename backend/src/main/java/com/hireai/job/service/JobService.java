@@ -43,6 +43,7 @@ public class JobService {
         Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Job not found with id: " + id));
 
+        if (job.getStatus() != Job.JobStatus.PUBLISHED) throw new ResourceNotFoundException("Listing unavailable");
         // Increment view count asynchronously/inline
         jobRepository.incrementViews(id);
         job.setViewsCount(job.getViewsCount() + 1);
@@ -57,15 +58,7 @@ public class JobService {
 
         Company company = recruiter.getCompany();
         if (company == null) {
-            // If company is not set, find first company or throw
-            List<Company> companies = companyRepository.findAll();
-            if (!companies.isEmpty()) {
-                company = companies.get(0);
-                recruiter.setCompany(company);
-                recruiterProfileRepository.save(recruiter);
-            } else {
-                throw new BusinessException("Recruiter must be associated with a registered company before posting jobs");
-            }
+            throw new BusinessException("Create your company first");
         }
 
         Job job = Job.builder()

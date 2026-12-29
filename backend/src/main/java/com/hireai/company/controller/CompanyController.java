@@ -47,7 +47,7 @@ public class CompanyController {
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     @Operation(summary = "Register a new company")
     public ResponseEntity<CompanyDtos.CompanyResponse> createCompany(
-            @Valid @RequestBody CompanyDtos.CreateCompanyRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(companyService.createCompany(request));
+            @Valid @RequestBody CompanyDtos.CreateCompanyRequest request, @org.springframework.security.core.annotation.AuthenticationPrincipal com.hireai.user.entity.User user) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(companyService.createCompany(request,user));
     }
 }

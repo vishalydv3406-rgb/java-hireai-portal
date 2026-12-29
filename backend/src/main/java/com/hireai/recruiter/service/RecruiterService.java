@@ -43,11 +43,6 @@ public class RecruiterService {
         if (request.phone() != null) profile.setPhone(request.phone());
         if (request.linkedinUrl() != null) profile.setLinkedinUrl(request.linkedinUrl());
 
-        if (request.companyId() != null) {
-            Company company = companyRepository.findById(request.companyId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Company not found with id: " + request.companyId()));
-            profile.setCompany(company);
-        }
 
         RecruiterProfile saved = recruiterProfileRepository.save(profile);
         log.info("Recruiter profile updated: id={}, user={}", saved.getId(), user.getId());

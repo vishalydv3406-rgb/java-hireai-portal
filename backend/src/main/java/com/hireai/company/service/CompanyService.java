@@ -21,6 +21,7 @@ import java.util.UUID;
 public class CompanyService {
 
     private final CompanyRepository companyRepository;
+    private final com.hireai.recruiter.repository.RecruiterProfileRepository recruiters;
 
     @Transactional(readOnly = true)
     public Page<CompanyDtos.CompanyResponse> getAllCompanies(Pageable pageable) {
@@ -42,7 +43,7 @@ public class CompanyService {
     }
 
     @Transactional
-    public CompanyDtos.CompanyResponse createCompany(CompanyDtos.CreateCompanyRequest request) {
+    public CompanyDtos.CompanyResponse createCompany(CompanyDtos.CreateCompanyRequest request, com.hireai.user.entity.User user) {
         String slug = toSlug(request.name());
         if (companyRepository.existsBySlug(slug)) {
             slug = slug + "-" + UUID.randomUUID().toString().substring(0, 6);
@@ -58,10 +59,12 @@ public class CompanyService {
                 .sizeRange(request.sizeRange())
                 .headquarters(request.headquarters())
                 .foundedYear(request.foundedYear())
-                .verificationStatus(Company.VerificationStatus.VERIFIED)
+                .verificationStatus(Company.VerificationStatus.PENDING)
                 .build();
 
         Company saved = companyRepository.save(company);
+        var owner = recruiters.findByUserId(user.getId()).orElseThrow();
+        owner.setCompany(saved);
         log.info("Company created: id={}, name={}", saved.getId(), saved.getName());
         return toResponse(saved);
     }

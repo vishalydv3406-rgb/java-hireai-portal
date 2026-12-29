@@ -1,0 +1,26 @@
+databases:
+  - name: hireai-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    databaseName: hireai
+    ipAllowList: []
+services:
+  - type: web
+    name: hireai-portal
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        fromDatabase: {name: hireai-db, property: host}
+      - key: DATABASE_USERNAME
+        fromDatabase: {name: hireai-db, property: user}
+      - key: DATABASE_PASSWORD
+        fromDatabase: {name: hireai-db, property: password}
+      - key: LOGGING_LEVEL_COM_HIREAI
+        value: INFO
