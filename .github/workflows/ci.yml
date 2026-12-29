@@ -39,12 +39,21 @@ jobs:
 
       - name: Build with Maven & Run Unit Tests
         working-directory: backend
-        run: mvn clean test -B
+        run: mvn clean package -B
         env:
           DATABASE_URL: jdbc:postgresql://localhost:5432/hireai
           DATABASE_USERNAME: hireai
           DATABASE_PASSWORD: hireai_secret
           AI_MOCK_ENABLED: "true"
+
+      - name: Check candidate and recruiter workflows on ephemeral Postgres
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 48)"
+          java -jar backend/target/*.jar > /tmp/hireai-ci.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" || true' EXIT
+          curl --retry 25 --retry-delay 3 --retry-connrefused --fail --silent --show-error http://127.0.0.1:8080/actuator/health
+          python3 scripts/smoke.py
 
   frontend-build:
     name: Frontend Build (React, TypeScript, Vite)
