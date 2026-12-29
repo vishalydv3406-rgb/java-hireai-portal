@@ -24,12 +24,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ResumeService {
 
-    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "application/pdf",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/msword",
-            "text/plain"
-    );
 
     private static final long MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
@@ -60,7 +54,12 @@ public class ResumeService {
         }
 
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "resume.pdf";
-        String contentType = new org.apache.tika.Tika().detect(bytes);
+        String contentType;
+        try (var stream=org.apache.tika.io.TikaInputStream.get(bytes)) {
+            contentType=new org.apache.tika.Tika().detect(stream);
+        } catch(java.io.IOException e) {
+            throw new BusinessException("Unreadable file");
+        }
         if (!java.util.Set.of("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").contains(contentType))
             throw new BusinessException("Choose a PDF or DOCX file.");
         originalFilename = originalFilename.replaceAll("[^a-zA-Z0-9 ._-]", "_");

@@ -60,7 +60,7 @@ public class AuthService {
             .passwordHash(passwordEncoder.encode(request.password()))
             .role(role)
             .status(User.AccountStatus.ACTIVE)
-            .emailVerified(true) // simplified for V1; enable verification flow for prod
+            .emailVerified(false) // simplified for V1; enable verification flow for prod
             .build();
 
         user = userRepository.save(user);
@@ -100,7 +100,7 @@ public class AuthService {
         return buildAuthResponse(user);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor=BusinessException.class)
     public AuthDtos.AuthResponse refresh(AuthDtos.RefreshRequest request) {
         String tokenHash = hashToken(request.refreshToken());
 

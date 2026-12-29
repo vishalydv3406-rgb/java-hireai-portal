@@ -53,7 +53,7 @@ class ApplicationServiceTest {
                 .status(Application.ApplicationStatus.APPLIED)
                 .build();
 
-        when(applicationRepository.findById(appId)).thenReturn(Optional.of(app));
+        when(applicationRepository.forUpdate(appId)).thenReturn(Optional.of(app));
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
         when(applicationRepository.save(any(Application.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -88,7 +88,7 @@ class ApplicationServiceTest {
                 .status(Application.ApplicationStatus.REJECTED) // Terminal state!
                 .build();
 
-        when(applicationRepository.findById(appId)).thenReturn(Optional.of(app));
+        when(applicationRepository.forUpdate(appId)).thenReturn(Optional.of(app));
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
 
         ApplicationDtos.UpdateStatusRequest request = new ApplicationDtos.UpdateStatusRequest(

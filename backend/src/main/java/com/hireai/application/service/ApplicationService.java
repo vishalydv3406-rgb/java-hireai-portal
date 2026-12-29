@@ -156,7 +156,7 @@ public class ApplicationService {
     @Transactional
     public ApplicationDtos.ApplicationSummaryResponse updateApplicationStatus(
             UUID applicationId, ApplicationDtos.UpdateStatusRequest request, User user) {
-        Application app = applicationRepository.findById(applicationId)
+        Application app = applicationRepository.forUpdate(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found: " + applicationId));
 
         RecruiterProfile recruiter = recruiterProfileRepository.findByUserId(user.getId())

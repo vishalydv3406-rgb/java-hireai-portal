@@ -1,8 +1,9 @@
 FROM node:22-alpine AS ui
 WORKDIR /ui
 COPY frontend/package.json .
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund --ignore-scripts
 COPY frontend .
+ENV NODE_OPTIONS=--max-old-space-size=3072
 RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app

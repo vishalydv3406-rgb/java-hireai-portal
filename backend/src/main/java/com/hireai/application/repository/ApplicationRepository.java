@@ -14,6 +14,10 @@ import java.util.UUID;
 @Repository
 public interface ApplicationRepository extends JpaRepository<Application, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Application a where a.id=:id")
+    Optional<Application> forUpdate(UUID id);
+
     Page<Application> findByCandidateIdOrderByCreatedAtDesc(UUID candidateId, Pageable pageable);
 
     Page<Application> findByJobIdOrderByCreatedAtDesc(UUID jobId, Pageable pageable);

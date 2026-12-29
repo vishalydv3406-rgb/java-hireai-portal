@@ -1,5 +1,6 @@
+import Semantic from "./Semantic"
 import {useState as state,useEffect,useRef} from 'react'
-import {Bookmark,Search,MapPin,ArrowUpRight,ArrowRight,Sun,Moon,SlidersHorizontal,Sparkles,BriefcaseBusiness,UserRound,FileText,X,Check,Send,Building2,Layers,Compass,Clock,Plus,Copy,LogOut,ChevronRight,LayoutGrid,Rows3} from 'lucide-react'
+import {Bell,Bookmark,Search,MapPin,ArrowUpRight,ArrowRight,Sun,Moon,SlidersHorizontal,Sparkles,BriefcaseBusiness,UserRound,FileText,X,Check,Send,Building2,Layers,Compass,Clock,Plus,Copy,LogOut,ChevronRight,LayoutGrid,Rows3} from 'lucide-react'
 import {api,login,session,all} from './services/api'
 import Sky from './Sky'
 const label=(s='')=>s.toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
@@ -23,9 +24,17 @@ export default function App(){
  const user=session()?.user,hr=user?.role==='RECRUITER',role=hr?'recruiter/':'candidate/'
  const [page,go]=state(hr?'My listings':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
  const [jobs,setJobs]=state<any[]>([]),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
+ const [real,onlyReal]=state(false)
  const [q,query]=state(''),[loc,city]=state(''),[mode,work]=state(''),[type,kind]=state(''),[sort,order]=state('Recent'),[list,layout]=state(false)
  const [job,pick]=state<any>({}),[app,select]=state<any>({}),[fit,result]=state<any>(null),[index,step]=state(0)
  const [error,fail]=state(''),[loading,load]=state(true),[busy,setBusy]=state(false),[msg,toast]=state('')
+ const [alerts,notify]=state([]),[stage,setStage]=state('')
+ async function showApplication(id){
+  const {detail,events,interviews}=await api('activity/'+id)
+  select({...detail,events,meeting:interviews[0]})
+  setStage(detail.status)
+  modal(hr?'Review application':'Application')
+ }
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{document.documentElement.dataset.theme=localStorage.theme=dark?'dark':'light'},[dark])
  useEffect(()=>{if(pop){dialog.current.showModal();dialog.current.scrollTop=0}else dialog.current.close()},[pop])
@@ -41,6 +50,7 @@ export default function App(){
    const [publicJobs,profile,applications,own,bookmarks,documents]=await Promise.all([
     all('jobs'),user?api(role+'profile'):{},user?all(role+'applications'):[],hr?all(role+'jobs'):[],
     user&&!hr?api(role+'saved'):[],user&&!hr?api(role+'resumes'):[]])
+   if(user)notify(await api('activity'))
    setJobs(publicJobs);profileSet(profile);track(applications);posts(own);save(bookmarks);files(documents)
   }catch(e){fail(e.message)}finally{load(false)}
  }
@@ -59,23 +69,29 @@ export default function App(){
  }
  function match(j){pick(j);result(null);step(0);nav('Match lab')}
  const menu=hr?['Explore','My listings','Applicants']:['Explore','Saved','Applications','Match lab']
- const filtered=(page==='My listings'?mine:jobs).filter(j=>page==='My listings'||((page!=='Saved'||saved.includes(j.id))&&
+ const filtered=(page==='My listings'?mine:jobs).filter(j=>page==='My listings'||((!real||!sample(j))&&(page!=='Saved'||saved.includes(j.id))&&
  [j.title,j.company.name,...j.requiredSkills].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&
  (j.location||'').toLowerCase().includes(loc.trim().toLowerCase())&&(!mode||j.remoteType===mode)&&(!type||j.employmentType===type)))
  filtered.sort((a,b)=>sort==='Experience'?(a.minExperienceYears||0)-(b.minExperienceYears||0):sort==='Company'?a.company.name.localeCompare(b.company.name):Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
- function clear(){query('');work('');kind('');city('')}
+ function clear(){onlyReal(false);query('');work('');kind('');city('')}
  function submit(e){
   e.preventDefault()
   const f=new FormData(e.currentTarget),d:any=Object.fromEntries(f)
   run(async()=>{
    if(pop==='Sign in'||pop==='Create account'){
     const data=await api(pop==='Sign in'?'auth/login':'auth/register','POST',d)
+    if(job.id&&!sample(job)&&data.user.role==='CANDIDATE')history.replaceState(null,'','#job/'+job.id)
     login(data);location.reload();return
    }
    if(pop==='Profile')return mutate(role+'profile','PUT',d,'Profile updated')
    if(pop==='New company')return mutate('companies','POST',d,'Company linked. You can now publish a job.')
-   if(pop==='Upload résumé')return mutate('candidate/resumes','POST',f,'Résumé saved')
+   if(pop==='Upload résumé'){
+     await mutate('candidate/resumes','POST',f,'Résumé saved')
+     if(page!=='Account'&&job.id)modal('Apply')
+     return
+   }
    if(pop==='Apply')return mutate('candidate/applications','POST',{...d,jobId:job.id,resumeId:d.resumeId||null},'Application submitted')
+   if(d.scheduledAt)d.scheduledAt=new Date(d.scheduledAt).toISOString()
    if(pop==='Review application')return mutate(role+'applications/'+app.id+'/status','PATCH',d,'Application updated')
    if(['Post a job','Edit job'].includes(pop)){
      if(+d.salaryMin>+d.salaryMax)throw Error('Check your salary range.')
@@ -86,7 +102,7 @@ export default function App(){
     if(d.resumeId)d.resumeText=(await api('candidate/resumes/'+d.resumeId)).extractedText
     if(!d.resumeText?.trim())throw Error('Add résumé text or choose a readable document.')
     const [score,prep]=await Promise.all(['match','interview-prep'].map(p=>api('ai/'+p,'POST',d)))
-    result({...score,...prep});step(0)
+    result({...score,...prep,source:d});step(0)
     requestAnimationFrame(()=>document.getElementById('score')?.scrollIntoView({behavior:'smooth',block:'nearest'}))
    }
   })
@@ -101,7 +117,8 @@ export default function App(){
  <header><div className="wrap bar"><button className="brand" onClick={()=>{clear();nav('Explore')}}><img src="/favicon.svg" width="36" alt=""/>Hire<span>AI</span></button>
  <nav>{menu.map(p=><button key={p} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length>0?' '+saved.length:''}</button>)}</nav>
  <div className="row"><button className="icon" aria-label="Change theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
- {user?<button className="soft" onClick={()=>nav('Account')}><UserRound/>{profile.fullName?.split(' ')[0]||'Account'}</button>:<><button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></>}</div></div></header>
+ {user&&<button aria-label="Notifications" className="icon" onClick={()=>run(async()=>{notify(await api('activity'));modal('Notifications')})}><Bell/>{alerts.filter(t=>!t.read).length||''}</button>}
+ {user?<button className="soft"  onClick={()=>nav('Account')}><UserRound/>{profile.fullName?.split(' ')[0]||'Account'}</button>:<><button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></>}</div></div></header>
  <main className="wrap">
  {error&&<div className="panel" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
  {page==='Explore'&&<section className="hero"><Sky/><div className="intro"><div className="eyebrow"><Sparkles/> HIREAI CAREERS</div>
@@ -112,11 +129,12 @@ export default function App(){
  <button className="primary">Search jobs <ArrowRight/></button></form></section>}
  {['Explore','Saved','My listings'].includes(page)&&<>
  <div className="between line" id="results"><h2>{page==='Explore'?'Explore jobs':page} <span className="count">{filtered.length}</span></h2>
- {page==='My listings'?<button className="primary" onClick={()=>{pick({});modal(profile.company?'Post a job':'New company')}}><Plus/>Post a job</button>:
+ {page==='My listings'?<button className="primary" onClick={()=>{pick({});modal(profile.company?'Post a job':'New company')}}><Plus/>{profile.company?'Post a job':'Add company'}</button>:
  <div className="row"><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option></select><button className="icon" aria-label="Change layout" onClick={()=>layout(!list)}>{list?<LayoutGrid/>:<Rows3/>}</button></div>}</div>
  {page!=='My listings'&&<div className="filters">{['',...modes].map(m=><button key={m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{m?label(m):'All jobs'}</button>)}
  <select aria-label="Employment type" value={type} onChange={e=>kind(e.target.value)}><option value="">Job type</option>{options(types)}</select>
- {(q||mode||type||loc)&&<button onClick={clear}>Clear filters</button>}</div>}
+ <button className={real?'chosen':'outline'} onClick={()=>onlyReal(!real)}>{real&&<Check/>}Hide samples</button>
+ {(q||mode||type||loc||real)&&<button onClick={clear}>Clear filters</button>}</div>}
  <div className={list?'stack':'grid'}>{filtered.map((j,i)=><article className="card" key={j.id}>
  <div className="between">{company(j)}{savedButton(j)}</div>
  <button className="title" onClick={()=>openJob(j.id)} disabled={j.status!=='PUBLISHED'}>{j.title}</button>
@@ -136,7 +154,7 @@ export default function App(){
  <button className="primary" onClick={()=>modal('Upload résumé')}><Plus/>Upload résumé</button></section>}</div></>}
  {['Applications','Applicants'].includes(page)&&<><div className="between line"><h2>{page} · {apps.length}</h2><button onClick={refresh}>Refresh</button></div>
  {!apps.length&&<section className="panel"><BriefcaseBusiness/><h3>{hr?'Applicants will appear here':'No applications yet'}</h3><button className="soft" onClick={()=>nav(hr?'My listings':'Explore')}>{hr?'Manage jobs':'Find a role'}</button></section>}
- {apps.map(a=><button key={a.id} className="panel between entry" onClick={()=>run(async()=>{select(await api(role+'applications/'+a.id));modal(hr?'Review application':'Application')})}><div>{hr?a.candidateName:a.jobTitle}<small>{hr?a.jobTitle:a.companyName} · {new Date(a.createdAt).toLocaleDateString()}</small></div><div className="row">{label(a.status)} <ChevronRight/></div></button>)}</>}
+ {apps.map(a=><button key={a.id} className="panel between entry" onClick={()=>run(()=>showApplication(a.id))}><div>{hr?a.candidateName:a.jobTitle}<small>{hr?a.jobTitle:a.companyName} · {new Date(a.createdAt).toLocaleDateString()}</small></div><div className="row">{label(a.status)} <ChevronRight/></div></button>)}</>}
  {page==='Match lab'&&<><h2 className="line">Match lab</h2><div className="split"><form className="panel" key={job.id} onSubmit={submit}>
  {field('jobTitle','Target role',job.title,'text',true)}
  {field('jobDescription','Job description',[job.description,job.requirements].filter(Boolean).join(' '),'area',true)}
@@ -147,14 +165,18 @@ export default function App(){
  <h2>{fit.overallMatchScore!=null?fit.overallMatchScore+'% skill coverage':'No score'}</h2>
  <progress value={fit.overallMatchScore||0} max="100"/><p>{fit.fitSummary}</p>
  <div className="tags">{fit.matchedSkills.map(s=><span key={s} className="tint0">✓ {s}</span>)}{fit.missingSkills.map(s=><span key={s} className="tint2">Missing · {s}</span>)}</div>
- {fit.recommendations.map(t=><p key={t}>{t}</p>)}<hr/>
+ {fit.recommendations.map(t=><p key={t}>{t}</p>)}<Semantic key={JSON.stringify(fit.source)} role={fit.source.jobTitle+" "+fit.source.jobDescription} resume={fit.source.resumeText}/><hr/>
  <small>Practice {index+1} / {fit.questions.length} · {fit.questions[index].category}</small>
  <h3>{fit.questions[index].question}</h3><details key={index}><summary>Show hint</summary><p>{fit.questions[index].tips}</p></details>
  <button className="soft" onClick={()=>step((index+1)%fit.questions.length)}>Next question <ArrowRight/></button></>}</section></div></>}
  </main>
  <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
  <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
- {pop==='Role details'?<>
+ {pop==='Notifications'?<>
+ {!alerts.length&&<p>Application updates will appear here.</p>}
+ {alerts.map((t,i)=><button key={i} className="entry" onClick={()=>run(()=>showApplication(t.entity_id))}>{!t.read?'● ':''}{t.title} · {label(t.body)} <ChevronRight/></button>)}
+ {!!alerts.length&&<button className="soft" onClick={()=>run(()=>mutate('activity','PATCH',undefined,'Notifications read'))}>Mark all read</button>}
+ </>:pop==='Role details'?<>
  {company(job)}<h2>{job.title}</h2><p>{job.location} · {label(job.remoteType)} · {label(job.employmentType)}</p><b>{pay(job)}</b>
  {[['About the role',job.description],['Responsibilities',job.responsibilities],['Requirements',job.requirements],['Benefits',job.benefits]].map(([title,text])=>text&&<div key={title}><h3>{title}</h3><p className="prose">{text.replaceAll('\\n','\n')}</p></div>)}
  {sample(job)&&<p>Sample listing for practice. Applications are disabled.</p>}
@@ -186,7 +208,13 @@ export default function App(){
  {['Application','Review application'].includes(pop)&&<>
  <h3>{app.job.title} · {label(app.status)}</h3><b>{app.candidate.fullName}</b><p>{app.candidate.email} · {app.candidate.headline}</p><p className="prose">{app.coverLetter}</p>
  {app.resume&&app.status!=='WITHDRAWN'&&<button type="button" onClick={()=>run(()=>download(hr?'recruiter/applications/'+app.id+'/resume':'candidate/resumes/'+app.resume.id+'/download',app.resume.originalFilename))}><FileText/>{app.resume.originalFilename}</button>}
- {hr&&stages.includes(app.status)?<><label>Stage<select name="status" defaultValue={app.status}>{options([...stages.slice(stages.indexOf(app.status),stages.indexOf(app.status)+2),'REJECTED'])}</select></label>{field('notes','Message visible to applicant',app.notes,'area')}</>:<><p>{app.notes}</p>{!hr&&stages.includes(app.status)&&<button type="button" onClick={()=>confirm('Withdraw permanently?')&&run(()=>mutate('candidate/applications/'+app.id+'/withdraw','PATCH',undefined,'Application withdrawn'))}>Withdraw application</button>}</>}</>}
+ <div className="item">{app.events.map((t,i)=><small key={i}>{label(t.new_status)} · {new Date(t.created_at).toLocaleString()}</small>)}</div>
+ {app.meeting&&<p>Interview · {new Date(app.meeting.scheduled_at).toLocaleString()}<br/><a href={app.meeting.meeting_link} target="_blank" rel="noopener noreferrer">Open meeting link</a></p>}
+ {hr&&stages.includes(app.status)?<><label>Stage<select name="status" value={stage} onChange={e=>setStage(e.target.value)}>{options([...stages.slice(stages.indexOf(app.status),stages.indexOf(app.status)+2),'REJECTED'])}</select></label>
+ {stage==='INTERVIEW_SCHEDULED'&&<>
+ {field('scheduledAt','Interview time · local timezone',app.meeting?new Date(Date.parse(app.meeting.scheduled_at)-new Date(app.meeting.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local',true)}
+ {field('meetingLink','Meeting URL (https)',app.meeting?.meeting_link,'url',true)}</>}
+ {field('notes','Message visible to applicant',app.notes,'area')}</>:<><p>{app.notes}</p>{!hr&&stages.includes(app.status)&&<button type="button" onClick={()=>confirm('Withdraw permanently?')&&run(()=>mutate('candidate/applications/'+app.id+'/withdraw','PATCH',undefined,'Application withdrawn'))}>Withdraw application</button>}</>}</>}
  {pop!=='Application'&&(pop!=='Review application'||stages.includes(app.status))&&<button className="primary" disabled={busy}>{busy?'Working…':({'Apply':'Submit application','Post a job':'Publish job','Upload résumé':'Upload','Sign in':'Sign in','Create account':'Create account'}[pop]||'Save changes')}<ArrowRight/></button>}
  </form>}
  {msg&&<p role="status">{msg}</p>}</section></dialog>

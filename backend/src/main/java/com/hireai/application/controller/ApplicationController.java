@@ -92,12 +92,23 @@ public class ApplicationController {
         return ResponseEntity.ok(applicationService.getApplicationDetail(id, user));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/api/v1/recruiter/applications/{id}/status")
     @Operation(summary = "Transition application status (SHORTLISTED, INTERVIEW_SCHEDULED, OFFERED, REJECTED)")
     public ResponseEntity<ApplicationDtos.ApplicationSummaryResponse> updateStatus(
             @PathVariable UUID id,
             @Valid @RequestBody ApplicationDtos.UpdateStatusRequest request,
             @AuthenticationPrincipal User user) {
-        return ResponseEntity.ok(applicationService.updateApplicationStatus(id, request, user));
+        var updated = applicationService.updateApplicationStatus(id, request, user);
+        if (updated.status()==com.hireai.application.entity.Application.ApplicationStatus.INTERVIEW_SCHEDULED) {
+            if (request.scheduledAt()==null || !request.scheduledAt().isAfter(java.time.Instant.now())
+                    || request.meetingLink()==null || !request.meetingLink().startsWith("https://")) {
+                throw new com.hireai.common.exception.BusinessException("Choose a future interview time and an HTTPS meeting link");
+            }
+            db.update("UPDATE interviews SET status='RESCHEDULED' WHERE application_id=? AND status='SCHEDULED'",id);
+            db.update("INSERT INTO interviews(application_id,scheduled_at,meeting_link) VALUES (?,?,?)",
+                id, java.sql.Timestamp.from(request.scheduledAt()),request.meetingLink());
+        }
+        return ResponseEntity.ok(updated);
     }
 }

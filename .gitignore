@@ -58,3 +58,8 @@ storage/
 backend/target/surefire-reports/
 backend/target/site/
 coverage/
+
+*.dump
+*.backup
+*.pgpass
+.env*

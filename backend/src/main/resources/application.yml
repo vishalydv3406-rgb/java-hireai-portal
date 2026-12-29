@@ -138,7 +138,7 @@ springdoc:
 # App-specific config
 hireai:
   jwt:
-    secret: ${JWT_SECRET:changeme-minimum-32-chars-for-hs256-algorithm}
+    secret: ${JWT_SECRET}
     access-token-expiry-ms: 900000        # 15 min
     refresh-token-expiry-ms: 604800000    # 7 days
 

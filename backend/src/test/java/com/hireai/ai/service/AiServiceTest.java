@@ -42,4 +42,15 @@ class AiServiceTest {
         assertThat(response.questions()).anyMatch(q -> q.category().contains("Technical"));
         assertThat(response.preparationChecklist()).isNotEmpty();
     }
+    @Test
+    void exactSkillTokens() {
+        assertThat(AiService.skills("JavaScript, GitHub, Django and C++"))
+            .contains("JavaScript", "GitHub", "C++").doesNotContain("Java", "Git", "Go");
+    }
+
+    @Test
+    void noInventedScores() {
+        assertThat(aiService.matchResumeToJob("", "Developer", "").overallMatchScore()).isNull();
+        assertThat(aiService.matchResumeToJob("CSS","Java developer","").overallMatchScore()).isZero();
+    }
 }

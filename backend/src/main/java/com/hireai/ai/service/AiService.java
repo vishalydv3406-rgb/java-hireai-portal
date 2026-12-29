@@ -3,7 +3,6 @@ package com.hireai.ai.service;
 import com.hireai.ai.dto.AiDtos;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -17,8 +16,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class AiService {
 
-    @Value("${hireai.ai.provider:mock}")
-    private String aiProvider;
 
     private static final List<String> COMMON_TECH_SKILLS = List.of(
             "Java", "Spring Boot", "Spring Security", "Hibernate", "JPA", "PostgreSQL",

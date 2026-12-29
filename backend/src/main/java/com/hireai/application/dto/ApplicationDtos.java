@@ -18,8 +18,14 @@ public class ApplicationDtos {
 
     public record UpdateStatusRequest(
             @NotNull Application.ApplicationStatus status,
-            String notes
-    ) {}
+            String notes,
+            Instant scheduledAt,
+            @jakarta.validation.constraints.Size(max=1000) String meetingLink
+    ) {
+        public UpdateStatusRequest(Application.ApplicationStatus status,String notes) {
+            this(status,notes,null,null);
+        }
+    }
 
     public record ApplicationSummaryResponse(
             UUID id,
