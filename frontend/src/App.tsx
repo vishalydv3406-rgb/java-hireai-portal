@@ -1,3 +1,5 @@
+import {Pipeline,Calendar,Compare,Practice} from './Workspace'
+import {Scale} from 'lucide-react'
 import Semantic from "./Semantic"
 import {useState as state,useEffect,useRef} from 'react'
 import {Bell,Bookmark,Search,MapPin,ArrowUpRight,ArrowRight,Sun,Moon,SlidersHorizontal,Sparkles,BriefcaseBusiness,UserRound,FileText,X,Check,Send,Building2,Layers,Compass,Clock,Plus,Copy,LogOut,ChevronRight,LayoutGrid,Rows3} from 'lucide-react'
@@ -24,6 +26,18 @@ export default function App(){
  const user=session()?.user,hr=user?.role==='RECRUITER',role=hr?'recruiter/':'candidate/'
  const [page,go]=state(hr?'My listings':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
  const [jobs,setJobs]=state<any[]>([]),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
+ const [compare,choose]=state<string[]>([])
+ const [skills,preferences]=state('')
+ function toggle(id:string){
+  if(compare.includes(id))choose(compare.filter(k=>k!==id))
+  else if(compare.length<3)choose([...compare,id])
+  else toast('Remove a job before adding a fourth.')
+ }
+ const skillSet=skills.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean)
+ function coverage(j){
+  const terms:string[]=j.requiredSkills
+  return terms.length?Math.round(100*terms.filter(t=>skillSet.includes(t.toLowerCase())).length/terms.length):-1
+ }
  const [real,onlyReal]=state(false)
  const [q,query]=state(''),[loc,city]=state(''),[mode,work]=state(''),[type,kind]=state(''),[sort,order]=state('Recent'),[list,layout]=state(false)
  const [job,pick]=state<any>({}),[app,select]=state<any>({}),[fit,result]=state<any>(null),[index,step]=state(0)
@@ -72,8 +86,8 @@ export default function App(){
  const filtered=(page==='My listings'?mine:jobs).filter(j=>page==='My listings'||((!real||!sample(j))&&(page!=='Saved'||saved.includes(j.id))&&
  [j.title,j.company.name,...j.requiredSkills].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&
  (j.location||'').toLowerCase().includes(loc.trim().toLowerCase())&&(!mode||j.remoteType===mode)&&(!type||j.employmentType===type)))
- filtered.sort((a,b)=>sort==='Experience'?(a.minExperienceYears||0)-(b.minExperienceYears||0):sort==='Company'?a.company.name.localeCompare(b.company.name):Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
- function clear(){onlyReal(false);query('');work('');kind('');city('')}
+ filtered.sort((a,b)=>sort==='Skills'?coverage(b)-coverage(a):sort==='Experience'?(a.minExperienceYears||0)-(b.minExperienceYears||0):sort==='Company'?a.company.name.localeCompare(b.company.name):Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
+ function clear(){order('Recent');preferences('');onlyReal(false);query('');work('');kind('');city('')}
  function submit(e){
   e.preventDefault()
   const f=new FormData(e.currentTarget),d:any=Object.fromEntries(f)
@@ -130,19 +144,23 @@ export default function App(){
  {['Explore','Saved','My listings'].includes(page)&&<>
  <div className="between line" id="results"><h2>{page==='Explore'?'Explore jobs':page} <span className="count">{filtered.length}</span></h2>
  {page==='My listings'?<button className="primary" onClick={()=>{pick({});modal(profile.company?'Post a job':'New company')}}><Plus/>{profile.company?'Post a job':'Add company'}</button>:
- <div className="row"><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option></select><button className="icon" aria-label="Change layout" onClick={()=>layout(!list)}>{list?<LayoutGrid/>:<Rows3/>}</button></div>}</div>
+ <div className="row"><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option><option value="Skills">Skill match</option></select><button className="icon" aria-label="Change layout" onClick={()=>layout(!list)}>{list?<LayoutGrid/>:<Rows3/>}</button></div>}</div>
  {page!=='My listings'&&<div className="filters">{['',...modes].map(m=><button key={m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{m?label(m):'All jobs'}</button>)}
  <select aria-label="Employment type" value={type} onChange={e=>kind(e.target.value)}><option value="">Job type</option>{options(types)}</select>
  <button className={real?'chosen':'outline'} onClick={()=>onlyReal(!real)}>{real&&<Check/>}Hide samples</button>
  {(q||mode||type||loc||real)&&<button onClick={clear}>Clear filters</button>}</div>}
+  {sort==='Skills'&&page!=='My listings'&&<label className="skillbox">Rank by your skills
+ <input value={skills} placeholder="Enter comma-separated skills, e.g. Java, React, SQL" onChange={e=>preferences(e.target.value)}/>
+ <small>Percentage of recognised job skills on your list. Your list stays in this tab.</small></label>}
+ {page!=='My listings'&&<Compare jobs={jobs.filter(j=>compare.includes(j.id))} open={openJob} toggle={toggle} pay={pay} label={label}/>}
  <div className={list?'stack':'grid'}>{filtered.map((j,i)=><article className="card" key={j.id}>
- <div className="between">{company(j)}{savedButton(j)}</div>
+ <div className="between">{company(j)}<div className="row">{page!=='My listings'&&<button className="icon" aria-label={'Compare '+j.title} aria-pressed={compare.includes(j.id)} title="Compare roles" onClick={()=>toggle(j.id)}><Scale/></button>}{savedButton(j)}</div></div>
  <button className="title" onClick={()=>openJob(j.id)} disabled={j.status!=='PUBLISHED'}>{j.title}</button>
  <div className="meta"><MapPin/>{j.location||'Flexible'} · {j.minExperienceYears?j.minExperienceYears+'+ yrs':'Entry level'}</div>
- <div className="tags"><span className={'tint'+modes.indexOf(j.remoteType)}>{label(j.remoteType)}</span><span className="tint3">{label(j.employmentType)}</span>{j.requiredSkills.slice(0,2).map(s=><span key={s}>{s}</span>)}</div>
+ <div className="tags">{sort==='Skills'&&skills&&coverage(j)>=0&&<span className="tint0">{coverage(j)}% match</span>}<span className={'tint'+modes.indexOf(j.remoteType)}>{label(j.remoteType)}</span><span className="tint3">{label(j.employmentType)}</span>{j.requiredSkills.slice(0,2).map(s=><span key={s}>{s}</span>)}</div>
  <div className="between foot"><b>{pay(j)}</b>{page==='My listings'?<button onClick={()=>run(()=>mutate('recruiter/jobs/'+j.id+'/status?status='+(j.status==='PUBLISHED'?'CLOSED':'PUBLISHED'),'PATCH',undefined,'Listing updated'))}>{j.status==='PUBLISHED'?'Close listing':'Reopen'}</button>:<button className="soft" onClick={()=>openJob(j.id)}>View job <ArrowUpRight/></button>}</div>
  </article>)}</div>
- {loading?<p>Loading openings…</p>:!filtered.length&&<div className="panel"><h3>{page==='Saved'?'No saved jobs here yet':page==='My listings'?'Publish your first role':'No matching jobs'}</h3><button onClick={()=>{clear();nav('Explore')}}>Browse all jobs <ArrowRight/></button></div>}</>}
+ {loading?<p role="status">Loading openings… The free API may take up to two minutes to wake up.</p>:!filtered.length&&<div className="panel"><h3>{page==='Saved'?'No saved jobs here yet':page==='My listings'?'Publish your first role':'No matching jobs'}</h3><button onClick={()=>{clear();nav('Explore')}}>Browse all jobs <ArrowRight/></button></div>}</>}
  {page==='Account'&&<>
  <div className="between line"><h2>My account</h2><button onClick={()=>run(async()=>{try{await api('auth/logout','POST',{refreshToken:session().refreshToken})}finally{login(null);location.href='/'}})}><LogOut/>Sign out</button></div>
  <div className="split"><section className="panel"><UserRound/><h2>{profile.fullName}</h2><p>{profile.email}</p><p>{profile.headline||profile.title} {profile.location}</p><p>{profile.about}</p><button className="soft" onClick={()=>modal('Profile')}>Edit profile</button></section>
@@ -154,7 +172,7 @@ export default function App(){
  <button className="primary" onClick={()=>modal('Upload résumé')}><Plus/>Upload résumé</button></section>}</div></>}
  {['Applications','Applicants'].includes(page)&&<><div className="between line"><h2>{page} · {apps.length}</h2><button onClick={refresh}>Refresh</button></div>
  {!apps.length&&<section className="panel"><BriefcaseBusiness/><h3>{hr?'Applicants will appear here':'No applications yet'}</h3><button className="soft" onClick={()=>nav(hr?'My listings':'Explore')}>{hr?'Manage jobs':'Find a role'}</button></section>}
- {apps.map(a=><button key={a.id} className="panel between entry" onClick={()=>run(()=>showApplication(a.id))}><div>{hr?a.candidateName:a.jobTitle}<small>{hr?a.jobTitle:a.companyName} · {new Date(a.createdAt).toLocaleDateString()}</small></div><div className="row">{label(a.status)} <ChevronRight/></div></button>)}</>}
+ {!!apps.length&&<Pipeline apps={apps} hr={hr} open={id=>run(()=>showApplication(id))}/>}</>}
  {page==='Match lab'&&<><h2 className="line">Match lab</h2><div className="split"><form className="panel" key={job.id} onSubmit={submit}>
  {field('jobTitle','Target role',job.title,'text',true)}
  {field('jobDescription','Job description',[job.description,job.requirements].filter(Boolean).join(' '),'area',true)}
@@ -166,9 +184,7 @@ export default function App(){
  <progress value={fit.overallMatchScore||0} max="100"/><p>{fit.fitSummary}</p>
  <div className="tags">{fit.matchedSkills.map(s=><span key={s} className="tint0">✓ {s}</span>)}{fit.missingSkills.map(s=><span key={s} className="tint2">Missing · {s}</span>)}</div>
  {fit.recommendations.map(t=><p key={t}>{t}</p>)}<Semantic key={JSON.stringify(fit.source)} role={fit.source.jobTitle+" "+fit.source.jobDescription} resume={fit.source.resumeText}/><hr/>
- <small>Practice {index+1} / {fit.questions.length} · {fit.questions[index].category}</small>
- <h3>{fit.questions[index].question}</h3><details key={index}><summary>Show hint</summary><p>{fit.questions[index].tips}</p></details>
- <button className="soft" onClick={()=>step((index+1)%fit.questions.length)}>Next question <ArrowRight/></button></>}</section></div></>}
+ <Practice key={JSON.stringify(fit.source)} questions={fit.questions} index={index} step={step}/></>}</section></div></>}
  </main>
  <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
  <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
@@ -177,7 +193,7 @@ export default function App(){
  {alerts.map((t,i)=><button key={i} className="entry" onClick={()=>run(()=>showApplication(t.entity_id))}>{!t.read?'● ':''}{t.title} · {label(t.body)} <ChevronRight/></button>)}
  {!!alerts.length&&<button className="soft" onClick={()=>run(()=>mutate('activity','PATCH',undefined,'Notifications read'))}>Mark all read</button>}
  </>:pop==='Role details'?<>
- {company(job)}<h2>{job.title}</h2><p>{job.location} · {label(job.remoteType)} · {label(job.employmentType)}</p><b>{pay(job)}</b>
+ {company(job)}<h2>{job.title}</h2><p>{job.location?.toUpperCase()===job.remoteType?'':job.location+' · '}{label(job.remoteType)} · {label(job.employmentType)}</p><b>{pay(job)}</b>
  {[['About the role',job.description],['Responsibilities',job.responsibilities],['Requirements',job.requirements],['Benefits',job.benefits]].map(([title,text])=>text&&<div key={title}><h3>{title}</h3><p className="prose">{text.replaceAll('\\n','\n')}</p></div>)}
  {sample(job)&&<p>Sample listing for practice. Applications are disabled.</p>}
  <div className="row wraprow">
@@ -209,7 +225,7 @@ export default function App(){
  <h3>{app.job.title} · {label(app.status)}</h3><b>{app.candidate.fullName}</b><p>{app.candidate.email} · {app.candidate.headline}</p><p className="prose">{app.coverLetter}</p>
  {app.resume&&app.status!=='WITHDRAWN'&&<button type="button" onClick={()=>run(()=>download(hr?'recruiter/applications/'+app.id+'/resume':'candidate/resumes/'+app.resume.id+'/download',app.resume.originalFilename))}><FileText/>{app.resume.originalFilename}</button>}
  <div className="item">{app.events.map((t,i)=><small key={i}>{label(t.new_status)} · {new Date(t.created_at).toLocaleString()}</small>)}</div>
- {app.meeting&&<p>Interview · {new Date(app.meeting.scheduled_at).toLocaleString()}<br/><a href={app.meeting.meeting_link} target="_blank" rel="noopener noreferrer">Open meeting link</a></p>}
+ {app.meeting&&<Calendar app={app}/>}{app.meeting&&<p>Interview · {new Date(app.meeting.scheduled_at).toLocaleString()}<br/><a href={app.meeting.meeting_link} target="_blank" rel="noopener noreferrer">Open meeting link</a></p>}
  {hr&&stages.includes(app.status)?<><label>Stage<select name="status" value={stage} onChange={e=>setStage(e.target.value)}>{options([...stages.slice(stages.indexOf(app.status),stages.indexOf(app.status)+2),'REJECTED'])}</select></label>
  {stage==='INTERVIEW_SCHEDULED'&&<>
  {field('scheduledAt','Interview time · local timezone',app.meeting?new Date(Date.parse(app.meeting.scheduled_at)-new Date(app.meeting.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):'','datetime-local',true)}

@@ -13,7 +13,7 @@ export async function api(path:string,method='GET',data?:any,binary=false):Promi
    auth=session()
  }
  const form=data instanceof FormData
- const res=await fetch('/api/v1/'+path,{method,headers:{
+ const res=await fetch((location.hostname==='java-hireai-portal.vercel.app'?'https://hireai-portal-emc0.onrender.com':'')+'/api/v1/'+path,{method,headers:{
   ...(auth?{Authorization:'Bearer '+auth.accessToken}:{}),
   ...(form||!data?{}:{'Content-Type':'application/json'})
  },body:form?data:JSON.stringify(data)})

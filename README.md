@@ -2,7 +2,7 @@
 
 [Open the portal](https://hireai-portal-emc0.onrender.com) · [Health check](https://hireai-portal-emc0.onrender.com/actuator/health)
 
-HireAI connects a React and TypeScript job board to a Spring Boot API and PostgreSQL. The same container serves the UI and API. The free web service may take a few minutes to wake up.
+HireAI connects a React and TypeScript job board to a Spring Boot API and PostgreSQL. Render also serves a fallback copy of the UI. The free web service may take a few minutes to wake up.
 
 ## Try it
 
@@ -32,7 +32,7 @@ Run mvn test from backend and npm run build from frontend. The root Docker build
 
 ## Hosting and retention
 
-The Render blueprint provisions a free web service and free private database in Singapore. Manual deploys use the root Dockerfile. For existing resources deploy to the current service rather than importing a second blueprint. Preserve the actual database name assigned by Render. Set SPRING_DATASOURCE_URL to jdbc:postgresql://HOST:5432/NAME if overriding the blueprint connection.
+The optional legacy Render blueprint provisions a free web service and free private database in Singapore. Manual deploys use the root Dockerfile. For existing resources deploy to the current service rather than importing a second blueprint. Preserve the actual database name assigned by Render. Set SPRING_DATASOURCE_URL to jdbc:postgresql://HOST:5432/NAME if overriding the blueprint connection.
 
 **Free PostgreSQL expires after 30 days.** Upgrading the existing database before expiry is the simplest way to preserve data and service continuity. No recurring backup runs in this project. Use a private, encrypted destination for manual exports. They contain accounts, password hashes, application records and uploaded documents.
 
@@ -45,3 +45,12 @@ The Render blueprint provisions a free web service and free private database in 
 ## Scope
 
 This is a portfolio deployment. Registration does not verify email addresses or company identities. There is no malware scanner, automated off-site backup, transactional email or paid uptime guarantee. Use synthetic profiles until those safeguards and an appropriate privacy and retention policy are in place.
+
+## Split deployment and advanced tools
+
+Vercel serves the Vite project from frontend. The production browser uses the Render API and the root Docker build retains a same-origin fallback. Only allow the actual production origin via FRONTEND_ORIGIN on Render. No database credentials belong in Vite. The API uses a direct TLS connection to Neon with a five-connection maximum and no minimum idle connections. PostgreSQL holds the original PDF and DOCX bytes alongside application records. Monitor storage use and keep independent backups.
+
+- Use the scales on job cards to compare three roles, including pay, experience and skills. Select Skill match in the sort control and enter a comma-separated list to prioritise openings.
+- Match lab offers timed interview practice, progress tracking and downloadable notes. Answers stay in the browser and reset when leaving the exercise.
+- Applications and Applicants include interactive stage counts, filtering, CSV export and calendar downloads for video interviews. Calendar events default to one hour.
+- For an existing v7 Render instance, the one-time import runs only with HIREAI_IMPORT_ENABLED=true and a fresh Neon target. The source DB_HOST, DATABASE_USERNAME and DATABASE_PASSWORD remain distinct from the target SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD. Pause writes with HIREAI_MAINTENANCE=true on the source deployment before taking the snapshot. The target verifies all table copies before committing a portal_import marker. Disable import after verification. Fresh installations do not need these migration flags.
