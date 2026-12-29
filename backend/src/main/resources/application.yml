@@ -13,8 +13,8 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 5
-      minimum-idle: 1
-      idle-timeout: 300000
+      minimum-idle: 0
+      idle-timeout: 45000
       connection-timeout: 20000
       max-lifetime: 1200000
 
@@ -98,7 +98,7 @@ spring:
 
 # Server
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   error:
     include-message: never
     include-stacktrace: never
@@ -110,6 +110,8 @@ server:
 # Actuator
 management:
   health:
+    db:
+      enabled: false
     redis:
       enabled: false
     mail:

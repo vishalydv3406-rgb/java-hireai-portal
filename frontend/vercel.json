@@ -1,0 +1,6 @@
+{
+  "framework":"vite",
+  "installCommand":"npm install --ignore-scripts --no-audit --no-fund",
+  "rewrites":[{"source":"/api/:path*","destination":"https://hireai-portal-emc0.onrender.com/api/:path*"}],
+  "headers":[{"source":"/api/:path*","headers":[{"key":"Cache-Control","value":"private, no-store"}]}]
+}

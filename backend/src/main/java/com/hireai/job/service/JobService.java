@@ -29,6 +29,8 @@ import java.util.UUID;
 public class JobService {
 
     private final JobRepository jobRepository;
+    @org.springframework.beans.factory.annotation.Value("${hireai.maintenance:false}")
+    private boolean readOnly;
     private final RecruiterProfileRepository recruiterProfileRepository;
     private final CompanyRepository companyRepository;
 
@@ -45,7 +47,7 @@ public class JobService {
 
         if (job.getStatus() != Job.JobStatus.PUBLISHED) throw new ResourceNotFoundException("Listing unavailable");
         // Increment view count asynchronously/inline
-        jobRepository.incrementViews(id);
+        if (!readOnly) jobRepository.incrementViews(id);
         job.setViewsCount(job.getViewsCount() + 1);
 
         return toDetailResponse(job);
