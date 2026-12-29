@@ -4,7 +4,7 @@ import com.hireai.auth.dto.AuthDtos;
 import com.hireai.auth.entity.RefreshToken;
 import com.hireai.auth.repository.RefreshTokenRepository;
 import com.hireai.candidate.repository.CandidateProfileRepository;
-import com.hireai.common.exception.ConflictException;
+import com.hireai.common.exception.BusinessException;
 import com.hireai.recruiter.repository.RecruiterProfileRepository;
 import com.hireai.user.entity.User;
 import com.hireai.user.repository.UserRepository;
@@ -66,46 +66,42 @@ class AuthServiceTest {
         AuthDtos.RegisterRequest request = new AuthDtos.RegisterRequest(
                 "test@hireai.dev",
                 "Password123!",
-                User.Role.CANDIDATE,
                 "Alex Doe",
-                null
+                "CANDIDATE"
         );
 
-        when(userRepository.existsByEmail(request.email())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(request.email())).thenReturn(false);
         when(passwordEncoder.encode(request.password())).thenReturn("encoded_pwd");
         when(userRepository.save(any(User.class))).thenReturn(candidateUser);
         when(jwtService.generateAccessToken(any(User.class))).thenReturn("access_token_123");
-        when(jwtService.generateRefreshToken(any(User.class))).thenReturn("refresh_token_123");
-        when(jwtService.getRefreshTokenExpiryMs()).thenReturn(604800000L);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenReturn(mock(RefreshToken.class));
 
         AuthDtos.AuthResponse response = authService.register(request);
 
         assertThat(response).isNotNull();
         assertThat(response.accessToken()).isEqualTo("access_token_123");
-        assertThat(response.refreshToken()).isEqualTo("refresh_token_123");
-        assertThat(response.email()).isEqualTo(candidateUser.getEmail());
+        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(response.user().email()).isEqualTo(candidateUser.getEmail());
 
         verify(userRepository).save(any(User.class));
         verify(candidateProfileRepository).save(any());
     }
 
     @Test
-    @DisplayName("Should throw ConflictException when email is already registered")
+    @DisplayName("Should throw BusinessException when email is already registered")
     void register_EmailAlreadyExists() {
         AuthDtos.RegisterRequest request = new AuthDtos.RegisterRequest(
                 "existing@hireai.dev",
                 "Password123!",
-                User.Role.CANDIDATE,
                 "Alex Doe",
-                null
+                "CANDIDATE"
         );
 
-        when(userRepository.existsByEmail(request.email())).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase(request.email())).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("Email already registered");
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("An account with this email already exists");
 
         verify(userRepository, never()).save(any());
     }

@@ -24,10 +24,11 @@ public class AiController {
 
     @PostMapping("/match")
     @Operation(summary = "Calculate AI match score and gap analysis between resume and job")
-    public ResponseEntity<AiDtos.MatchResultResponse> match(@RequestBody AiDtos.MatchRequest request) {
+    public ResponseEntity<AiDtos.MatchResultResponse> match(@RequestBody AiDtos.MatchRequest request, @org.springframework.security.core.annotation.AuthenticationPrincipal com.hireai.user.entity.User user) {
         String resumeText = request.resumeText();
         if ((resumeText == null || resumeText.isBlank()) && request.resumeId() != null) {
             resumeText = resumeRepository.findById(request.resumeId())
+                    .filter(r -> user != null && r.getCandidate().getUser().getId().equals(user.getId()))
                     .map(Resume::getExtractedText)
                     .orElse("");
         }
@@ -36,7 +37,7 @@ public class AiController {
         String jobDesc = request.jobDescription();
         if (request.jobId() != null) {
             Job job = jobRepository.findById(request.jobId()).orElse(null);
-            if (job != null) {
+            if (job != null && job.getStatus() == Job.JobStatus.PUBLISHED) {
                 if (jobTitle == null || jobTitle.isBlank()) jobTitle = job.getTitle();
                 if (jobDesc == null || jobDesc.isBlank()) {
                     jobDesc = job.getDescription() + " " +
@@ -50,10 +51,11 @@ public class AiController {
 
     @PostMapping("/interview-prep")
     @Operation(summary = "Generate customized technical & behavioral interview questions")
-    public ResponseEntity<AiDtos.InterviewPrepResponse> interviewPrep(@RequestBody AiDtos.InterviewPrepRequest request) {
+    public ResponseEntity<AiDtos.InterviewPrepResponse> interviewPrep(@RequestBody AiDtos.InterviewPrepRequest request, @org.springframework.security.core.annotation.AuthenticationPrincipal com.hireai.user.entity.User user) {
         String resumeText = request.resumeText();
         if ((resumeText == null || resumeText.isBlank()) && request.resumeId() != null) {
             resumeText = resumeRepository.findById(request.resumeId())
+                    .filter(r -> user != null && r.getCandidate().getUser().getId().equals(user.getId()))
                     .map(Resume::getExtractedText)
                     .orElse("");
         }

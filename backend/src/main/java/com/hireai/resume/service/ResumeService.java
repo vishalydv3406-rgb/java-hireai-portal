@@ -48,14 +48,6 @@ public class ResumeService {
             throw new BusinessException("File size exceeds maximum limit of 10MB");
         }
 
-        String contentType = file.getContentType();
-        if (contentType != null && !ALLOWED_CONTENT_TYPES.contains(contentType)) {
-            // Check file extension as fallback
-            String origName = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";
-            if (!origName.endsWith(".pdf") && !origName.endsWith(".docx") && !origName.endsWith(".doc") && !origName.endsWith(".txt")) {
-                throw new BusinessException("Unsupported file type. Only PDF and DOCX files are permitted.");
-            }
-        }
 
         CandidateProfile candidate = candidateProfileRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new BusinessException("Candidate profile not found for user: " + user.getEmail()));
@@ -68,6 +60,10 @@ public class ResumeService {
         }
 
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "resume.pdf";
+        String contentType = new org.apache.tika.Tika().detect(bytes);
+        if (!java.util.Set.of("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document").contains(contentType))
+            throw new BusinessException("Choose a PDF or DOCX file.");
+        originalFilename = originalFilename.replaceAll("[^a-zA-Z0-9 ._-]", "_");
         String storageKey = candidate.getId() + "/" + UUID.randomUUID() + "_" + originalFilename.replaceAll("\\s+", "_");
 
         // Save to storage
@@ -117,6 +113,7 @@ public class ResumeService {
     @Transactional
     public void setPrimaryResume(UUID resumeId, User user) {
         Resume resume = getAndValidateResume(resumeId, user);
+        if (resume.isPrimary()) return;
         resumeRepository.clearPrimaryForCandidate(resume.getCandidate().getId());
         resume.setPrimary(true);
         resumeRepository.save(resume);

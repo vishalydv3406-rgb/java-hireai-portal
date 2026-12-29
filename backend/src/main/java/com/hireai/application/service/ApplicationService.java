@@ -49,6 +49,8 @@ public class ApplicationService {
         Job job = jobRepository.findById(request.jobId())
                 .orElseThrow(() -> new ResourceNotFoundException("Job not found: " + request.jobId()));
 
+        if (job.getId().toString().startsWith("50000000-0000-0000-0000-")) throw new BusinessException("Sample listing only");
+        if (job.getClosesAt()!=null && !job.getClosesAt().isAfter(java.time.Instant.now())) throw new BusinessException("Applications have closed");
         if (job.getStatus() != Job.JobStatus.PUBLISHED) {
             throw new BusinessException("This job posting is not currently accepting applications");
         }
@@ -69,7 +71,7 @@ public class ApplicationService {
         }
 
         // Calculate AI match score automatically if resume text is present
-        BigDecimal matchScore = BigDecimal.valueOf(70.0);
+        BigDecimal matchScore = null;
         if (resume != null && resume.getExtractedText() != null && !resume.getExtractedText().isBlank()) {
             try {
                 AiDtos.MatchResultResponse matchResult = aiService.matchResumeToJob(
@@ -79,7 +81,7 @@ public class ApplicationService {
                 );
                 matchScore = matchResult.overallMatchScore();
             } catch (Exception e) {
-                log.warn("Automatic match score calculation failed, falling back to default: {}", e.getMessage());
+                log.warn("Automatic match score calculation failed: {}", e.getMessage());
             }
         }
 
@@ -166,6 +168,7 @@ public class ApplicationService {
 
         Application.ApplicationStatus current = app.getStatus();
         Application.ApplicationStatus target = request.status();
+        if (target == Application.ApplicationStatus.WITHDRAWN) throw new BusinessException("Only candidates can withdraw");
 
         if (current != target && !current.canTransitionTo(target)) {
             throw new BusinessException(

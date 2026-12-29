@@ -168,7 +168,7 @@ public class JobService {
                 job.getStatus(),
                 job.getPublishedAt(),
                 job.getApplicationsCount(),
-                Collections.emptyList()
+                com.hireai.ai.service.AiService.skills(job.getTitle()+" "+job.getDescription()+" "+job.getRequirements())
         );
     }
 

@@ -24,6 +24,28 @@ import java.util.UUID;
 public class ApplicationController {
 
     private final ApplicationService applicationService;
+    private final org.springframework.jdbc.core.JdbcTemplate db;
+
+    @PatchMapping("/api/v1/candidate/applications/{id}/withdraw")
+    public void withdraw(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        int count = db.update("""
+            UPDATE applications SET status='WITHDRAWN',updated_at=now() WHERE id=?
+            AND status NOT IN ('REJECTED','WITHDRAWN')
+            AND candidate_id IN (SELECT id FROM candidate_profiles WHERE user_id=?)
+            """, id, user.getId());
+        if (count != 1) throw new com.hireai.common.exception.BusinessException("Cannot withdraw this application");
+    }
+
+    @GetMapping("/api/v1/recruiter/applications/{id}/resume")
+    public ResponseEntity<byte[]> attachment(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        var files=db.queryForList("""
+            SELECT f.content FROM applications a JOIN jobs j ON j.id=a.job_id
+            JOIN recruiter_profiles p ON p.id=j.recruiter_id JOIN resumes r ON r.id=a.resume_id
+            JOIN resume_files f ON f.storage_key=r.storage_key WHERE a.id=? AND p.user_id=? AND a.status<>'WITHDRAWN'
+            """, byte[].class, id, user.getId());
+        if(files.isEmpty()) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().header("Content-Disposition","attachment").body(files.getFirst());
+    }
 
     // ── Candidate Scoped Endpoints ─────────────────────────────────────
 
