@@ -7,7 +7,7 @@ spring:
 
   # Database
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:5432/hireai}
+    url: ${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:hireai}}
     username: ${DATABASE_USERNAME:hireai}
     password: ${DATABASE_PASSWORD:hireai_secret}
     driver-class-name: org.postgresql.Driver

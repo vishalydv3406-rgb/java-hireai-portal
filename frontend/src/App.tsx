@@ -1,70 +1,195 @@
-import React, { useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { Navbar } from './components/Navbar';
-import { Footer } from './components/Footer';
-import { AuthModal } from './components/AuthModal';
-import { HomePage } from './pages/HomePage';
-import { JobsPage } from './pages/JobsPage';
-import { AiMatcherPage } from './pages/AiMatcherPage';
-import { CandidateDashboard } from './pages/CandidateDashboard';
-import { RecruiterDashboard } from './pages/RecruiterDashboard';
-import { useAuth } from './context/AuthContext';
-
-export const App: React.FC = () => {
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
-  const { isAuthenticated, isCandidate, isRecruiter } = useAuth();
-
-  const handleOpenAuth = (tab: 'login' | 'register' = 'login') => {
-    setAuthTab(tab);
-    setIsAuthOpen(true);
-  };
-
-  return (
-    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100">
-      <Navbar onOpenAuth={handleOpenAuth} />
-
-      <main className="flex-grow">
-        <Routes>
-          <Route path="/" element={<HomePage onOpenAuth={() => handleOpenAuth('register')} />} />
-          <Route path="/jobs" element={<JobsPage onOpenAuth={() => handleOpenAuth('login')} />} />
-          <Route path="/ai-matcher" element={<AiMatcherPage />} />
-          
-          <Route
-            path="/candidate"
-            element={
-              isAuthenticated && isCandidate ? (
-                <CandidateDashboard />
-              ) : (
-                <Navigate to="/" replace />
-              )
-            }
-          />
-
-          <Route
-            path="/recruiter"
-            element={
-              isAuthenticated && isRecruiter ? (
-                <RecruiterDashboard />
-              ) : (
-                <Navigate to="/" replace />
-              )
-            }
-          />
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-
-      <Footer />
-
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        defaultTab={authTab}
-      />
-    </div>
-  );
-};
-
-export default App;
+import {useState as state,useEffect,useRef} from 'react'
+import {Bookmark,Search,MapPin,ArrowUpRight,ArrowRight,Sun,Moon,SlidersHorizontal,Sparkles,BriefcaseBusiness,UserRound,FileText,X,Check,Send,Building2,Layers,Compass,Clock,Plus,Copy,LogOut,ChevronRight,LayoutGrid,Rows3} from 'lucide-react'
+import {api,login,session,all} from './services/api'
+import Sky from './Sky'
+const label=(s='')=>s.toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
+const options=(a:string[])=>a.map(x=><option key={x} value={x}>{label(x)}</option>)
+const modes=['REMOTE','HYBRID','ONSITE'],types=['FULL_TIME','INTERNSHIP','CONTRACT','PART_TIME','FREELANCE']
+const stages=['APPLIED','UNDER_REVIEW','SHORTLISTED','INTERVIEW_SCHEDULED','OFFERED']
+function field(name:string,title:string,value:any='',type='text',required=false){
+ return <label>{title}{type==='area'?<textarea name={name} defaultValue={value} required={required}/>:<input name={name} type={type} min={type==='number'?0:undefined} defaultValue={value} required={required}/>}</label>
+}
+function pay(j){
+ const fmt=n=>new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n)
+ return j.salaryMin||j.salaryMax?({USD:'$',INR:'₹',EUR:'€',GBP:'£'}[j.salaryCurrency]||j.salaryCurrency+' ')+[j.salaryMin,j.salaryMax].filter(n=>n!=null).map(fmt).join(' – '):'Salary undisclosed'
+}
+function Logo({job:j}){
+ const n=j.company.name,i=[...n].reduce((a,x)=>a+x.charCodeAt(0),0)%6
+ const Icon=[Layers,Compass,Sparkles,Building2,Send,BriefcaseBusiness][i]
+ return <span className={'logo tint'+i}><Icon size={24}/></span>
+}
+const sample=j=>j.id.startsWith('50000000-0000-0000-0000-')
+export default function App(){
+ const user=session()?.user,hr=user?.role==='RECRUITER',role=hr?'recruiter/':'candidate/'
+ const [page,go]=state(hr?'My listings':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
+ const [jobs,setJobs]=state<any[]>([]),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
+ const [q,query]=state(''),[loc,city]=state(''),[mode,work]=state(''),[type,kind]=state(''),[sort,order]=state('Recent'),[list,layout]=state(false)
+ const [job,pick]=state<any>({}),[app,select]=state<any>({}),[fit,result]=state<any>(null),[index,step]=state(0)
+ const [error,fail]=state(''),[loading,load]=state(true),[busy,setBusy]=state(false),[msg,toast]=state('')
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{document.documentElement.dataset.theme=localStorage.theme=dark?'dark':'light'},[dark])
+ useEffect(()=>{if(pop){dialog.current.showModal();dialog.current.scrollTop=0}else dialog.current.close()},[pop])
+ useEffect(()=>{if(msg){let t=setTimeout(()=>toast(''),4200);return ()=>clearTimeout(t)}},[msg])
+ async function run(fn){
+  if(busy)return
+  setBusy(true)
+  try{await fn()}catch(e){toast(e.message)}finally{setBusy(false)}
+ }
+ async function refresh(){
+  fail('')
+  try{
+   const [publicJobs,profile,applications,own,bookmarks,documents]=await Promise.all([
+    all('jobs'),user?api(role+'profile'):{},user?all(role+'applications'):[],hr?all(role+'jobs'):[],
+    user&&!hr?api(role+'saved'):[],user&&!hr?api(role+'resumes'):[]])
+   setJobs(publicJobs);profileSet(profile);track(applications);posts(own);save(bookmarks);files(documents)
+  }catch(e){fail(e.message)}finally{load(false)}
+ }
+ useEffect(()=>{refresh().then(()=>{if(location.hash.startsWith('#job/'))openJob(location.hash.slice(5))})},[])
+ function nav(p){
+  if(!user&&!['Explore','Match lab'].includes(p)){modal('Sign in');return}
+  modal('');go(p);window.scrollTo(0,0)
+ }
+ function openJob(id){run(async()=>{pick(await api('jobs/'+id));modal('Role details')})}
+ async function mutate(url,method,data,message){
+  await api(url,method,data);modal('');toast(message);await refresh()
+ }
+ function bookmark(id){
+  if(!user)return modal('Sign in')
+  run(async()=>{const exists=saved.includes(id);await api('candidate/saved/'+id,exists?'DELETE':'PUT');save(exists?saved.filter(x=>x!==id):[...saved,id]);toast(exists?'Removed from saved jobs':'Saved to your shortlist')})
+ }
+ function match(j){pick(j);result(null);step(0);nav('Match lab')}
+ const menu=hr?['Explore','My listings','Applicants']:['Explore','Saved','Applications','Match lab']
+ const filtered=(page==='My listings'?mine:jobs).filter(j=>page==='My listings'||((page!=='Saved'||saved.includes(j.id))&&
+ [j.title,j.company.name,...j.requiredSkills].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&
+ (j.location||'').toLowerCase().includes(loc.trim().toLowerCase())&&(!mode||j.remoteType===mode)&&(!type||j.employmentType===type)))
+ filtered.sort((a,b)=>sort==='Experience'?(a.minExperienceYears||0)-(b.minExperienceYears||0):sort==='Company'?a.company.name.localeCompare(b.company.name):Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
+ function clear(){query('');work('');kind('');city('')}
+ function submit(e){
+  e.preventDefault()
+  const f=new FormData(e.currentTarget),d:any=Object.fromEntries(f)
+  run(async()=>{
+   if(pop==='Sign in'||pop==='Create account'){
+    const data=await api(pop==='Sign in'?'auth/login':'auth/register','POST',d)
+    login(data);location.reload();return
+   }
+   if(pop==='Profile')return mutate(role+'profile','PUT',d,'Profile updated')
+   if(pop==='New company')return mutate('companies','POST',d,'Company linked. You can now publish a job.')
+   if(pop==='Upload résumé')return mutate('candidate/resumes','POST',f,'Résumé saved')
+   if(pop==='Apply')return mutate('candidate/applications','POST',{...d,jobId:job.id,resumeId:d.resumeId||null},'Application submitted')
+   if(pop==='Review application')return mutate(role+'applications/'+app.id+'/status','PATCH',d,'Application updated')
+   if(['Post a job','Edit job'].includes(pop)){
+     if(+d.salaryMin>+d.salaryMax)throw Error('Check your salary range.')
+     const edit=pop==='Edit job'
+     return mutate('recruiter/jobs'+(edit?'/'+job.id:''),edit?'PUT':'POST',d,edit?'Changes saved':'Job published')
+   }
+   if(page==='Match lab'){
+    if(d.resumeId)d.resumeText=(await api('candidate/resumes/'+d.resumeId)).extractedText
+    if(!d.resumeText?.trim())throw Error('Add résumé text or choose a readable document.')
+    const [score,prep]=await Promise.all(['match','interview-prep'].map(p=>api('ai/'+p,'POST',d)))
+    result({...score,...prep});step(0)
+    requestAnimationFrame(()=>document.getElementById('score')?.scrollIntoView({behavior:'smooth',block:'nearest'}))
+   }
+  })
+ }
+ async function download(path,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(await api(path,'GET',undefined,true));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ }
+ const resumeOptions=resumes.map(r=><option key={r.id} value={r.id}>{r.originalFilename}{r.isPrimary?' · Primary':''}</option>)
+ const savedButton=j=>!hr&&<button aria-label={saved.includes(j.id)?'Unsave job':'Save job'} className="icon" onClick={()=>bookmark(j.id)}><Bookmark fill={saved.includes(j.id)?'currentColor':'none'}/></button>
+ const company=j=><div className="row"><Logo job={j}/><div><b>{j.company.name}</b><small>{sample(j)?'Sample role':j.company.verificationStatus==='PENDING'?'Unverified employer':j.company.industry}</small></div></div>
+ return <>
+ <header><div className="wrap bar"><button className="brand" onClick={()=>{clear();nav('Explore')}}><img src="/favicon.svg" width="36" alt=""/>Hire<span>AI</span></button>
+ <nav>{menu.map(p=><button key={p} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length>0?' '+saved.length:''}</button>)}</nav>
+ <div className="row"><button className="icon" aria-label="Change theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
+ {user?<button className="soft" onClick={()=>nav('Account')}><UserRound/>{profile.fullName?.split(' ')[0]||'Account'}</button>:<><button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></>}</div></div></header>
+ <main className="wrap">
+ {error&&<div className="panel" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
+ {page==='Explore'&&<section className="hero"><Sky/><div className="intro"><div className="eyebrow"><Sparkles/> HIREAI CAREERS</div>
+ <h1>Find your <em>next move.</em></h1><p>Discover jobs, check your skills and practise for interviews.</p></div>
+ <form className="search" onSubmit={e=>{e.preventDefault();document.getElementById('results').scrollIntoView({behavior:'smooth'})}}>
+ <label><Search/><input aria-label="Search jobs" type="search" placeholder="Job title, skill or company" value={q} onChange={e=>query(e.target.value)}/></label>
+ <label><MapPin/><input aria-label="Location" type="search" placeholder="Location" value={loc} onChange={e=>city(e.target.value)}/></label>
+ <button className="primary">Search jobs <ArrowRight/></button></form></section>}
+ {['Explore','Saved','My listings'].includes(page)&&<>
+ <div className="between line" id="results"><h2>{page==='Explore'?'Explore jobs':page} <span className="count">{filtered.length}</span></h2>
+ {page==='My listings'?<button className="primary" onClick={()=>{pick({});modal(profile.company?'Post a job':'New company')}}><Plus/>Post a job</button>:
+ <div className="row"><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option></select><button className="icon" aria-label="Change layout" onClick={()=>layout(!list)}>{list?<LayoutGrid/>:<Rows3/>}</button></div>}</div>
+ {page!=='My listings'&&<div className="filters">{['',...modes].map(m=><button key={m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{m?label(m):'All jobs'}</button>)}
+ <select aria-label="Employment type" value={type} onChange={e=>kind(e.target.value)}><option value="">Job type</option>{options(types)}</select>
+ {(q||mode||type||loc)&&<button onClick={clear}>Clear filters</button>}</div>}
+ <div className={list?'stack':'grid'}>{filtered.map((j,i)=><article className="card" key={j.id}>
+ <div className="between">{company(j)}{savedButton(j)}</div>
+ <button className="title" onClick={()=>openJob(j.id)} disabled={j.status!=='PUBLISHED'}>{j.title}</button>
+ <div className="meta"><MapPin/>{j.location||'Flexible'} · {j.minExperienceYears?j.minExperienceYears+'+ yrs':'Entry level'}</div>
+ <div className="tags"><span className={'tint'+modes.indexOf(j.remoteType)}>{label(j.remoteType)}</span><span className="tint3">{label(j.employmentType)}</span>{j.requiredSkills.slice(0,2).map(s=><span key={s}>{s}</span>)}</div>
+ <div className="between foot"><b>{pay(j)}</b>{page==='My listings'?<button onClick={()=>run(()=>mutate('recruiter/jobs/'+j.id+'/status?status='+(j.status==='PUBLISHED'?'CLOSED':'PUBLISHED'),'PATCH',undefined,'Listing updated'))}>{j.status==='PUBLISHED'?'Close listing':'Reopen'}</button>:<button className="soft" onClick={()=>openJob(j.id)}>View job <ArrowUpRight/></button>}</div>
+ </article>)}</div>
+ {loading?<p>Loading openings…</p>:!filtered.length&&<div className="panel"><h3>{page==='Saved'?'No saved jobs here yet':page==='My listings'?'Publish your first role':'No matching jobs'}</h3><button onClick={()=>{clear();nav('Explore')}}>Browse all jobs <ArrowRight/></button></div>}</>}
+ {page==='Account'&&<>
+ <div className="between line"><h2>My account</h2><button onClick={()=>run(async()=>{try{await api('auth/logout','POST',{refreshToken:session().refreshToken})}finally{login(null);location.href='/'}})}><LogOut/>Sign out</button></div>
+ <div className="split"><section className="panel"><UserRound/><h2>{profile.fullName}</h2><p>{profile.email}</p><p>{profile.headline||profile.title} {profile.location}</p><p>{profile.about}</p><button className="soft" onClick={()=>modal('Profile')}>Edit profile</button></section>
+ {hr?<section className="panel"><Building2/><h2>{profile.company?.name||'Set up your company'}</h2><p>{profile.company?.description}</p><button className="primary" onClick={()=>profile.company?nav('My listings'):modal('New company')}>{profile.company?'Manage listings':'Add company'}</button></section>:
+ <section className="panel"><FileText/><h2>My résumés</h2>{resumes.map(r=><div key={r.id} className="item"><b>{r.originalFilename}</b><p>{r.processingStatus==='FAILED'?'No readable text detected':r.extractedTextSnippet}</p>
+ <div className="row wraprow">{r.isPrimary?<span>Primary</span>:<button onClick={()=>run(()=>mutate('candidate/resumes/'+r.id+'/primary','PATCH',undefined,'Primary updated'))}>Make primary</button>}
+ <button onClick={()=>run(()=>download('candidate/resumes/'+r.id+'/download',r.originalFilename))}>Download</button>
+ <button onClick={()=>confirm('Delete this résumé from your account and applications?')&&run(()=>mutate('candidate/resumes/'+r.id,'DELETE',undefined,'Deleted'))}>Delete</button></div></div>)}
+ <button className="primary" onClick={()=>modal('Upload résumé')}><Plus/>Upload résumé</button></section>}</div></>}
+ {['Applications','Applicants'].includes(page)&&<><div className="between line"><h2>{page} · {apps.length}</h2><button onClick={refresh}>Refresh</button></div>
+ {!apps.length&&<section className="panel"><BriefcaseBusiness/><h3>{hr?'Applicants will appear here':'No applications yet'}</h3><button className="soft" onClick={()=>nav(hr?'My listings':'Explore')}>{hr?'Manage jobs':'Find a role'}</button></section>}
+ {apps.map(a=><button key={a.id} className="panel between entry" onClick={()=>run(async()=>{select(await api(role+'applications/'+a.id));modal(hr?'Review application':'Application')})}><div>{hr?a.candidateName:a.jobTitle}<small>{hr?a.jobTitle:a.companyName} · {new Date(a.createdAt).toLocaleDateString()}</small></div><div className="row">{label(a.status)} <ChevronRight/></div></button>)}</>}
+ {page==='Match lab'&&<><h2 className="line">Match lab</h2><div className="split"><form className="panel" key={job.id} onSubmit={submit}>
+ {field('jobTitle','Target role',job.title,'text',true)}
+ {field('jobDescription','Job description',[job.description,job.requirements].filter(Boolean).join(' '),'area',true)}
+ {!!resumes.length&&<label>Résumé<select name="resumeId"><option value="">Use pasted text</option>{resumeOptions}</select></label>}
+ {field('resumeText','Paste résumé text or skills','','area',!resumes.length)}
+ <button className="primary" disabled={busy}><Sparkles/>Compare skills</button></form>
+ <section className="panel" id="score">{!fit?<><Sparkles/><h2>Prepare for your interview</h2><p>Compare technical keywords and practise questions based on your matches and gaps. Paste only the parts you want analysed.</p><p>This check counts recognised skills. It does not predict hiring outcomes.</p></>:<>
+ <h2>{fit.overallMatchScore!=null?fit.overallMatchScore+'% skill coverage':'No score'}</h2>
+ <progress value={fit.overallMatchScore||0} max="100"/><p>{fit.fitSummary}</p>
+ <div className="tags">{fit.matchedSkills.map(s=><span key={s} className="tint0">✓ {s}</span>)}{fit.missingSkills.map(s=><span key={s} className="tint2">Missing · {s}</span>)}</div>
+ {fit.recommendations.map(t=><p key={t}>{t}</p>)}<hr/>
+ <small>Practice {index+1} / {fit.questions.length} · {fit.questions[index].category}</small>
+ <h3>{fit.questions[index].question}</h3><details key={index}><summary>Show hint</summary><p>{fit.questions[index].tips}</p></details>
+ <button className="soft" onClick={()=>step((index+1)%fit.questions.length)}>Next question <ArrowRight/></button></>}</section></div></>}
+ </main>
+ <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
+ <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
+ {pop==='Role details'?<>
+ {company(job)}<h2>{job.title}</h2><p>{job.location} · {label(job.remoteType)} · {label(job.employmentType)}</p><b>{pay(job)}</b>
+ {[['About the role',job.description],['Responsibilities',job.responsibilities],['Requirements',job.requirements],['Benefits',job.benefits]].map(([title,text])=>text&&<div key={title}><h3>{title}</h3><p className="prose">{text.replaceAll('\\n','\n')}</p></div>)}
+ {sample(job)&&<p>Sample listing for practice. Applications are disabled.</p>}
+ <div className="row wraprow">
+ {!hr&&!sample(job)&&<button className="primary" disabled={apps.some(a=>a.jobId===job.id)} onClick={()=>modal(user?'Apply':'Sign in')}>{apps.some(a=>a.jobId===job.id)?'Already applied':'Apply now'}</button>}
+ {hr&&mine.some(j=>j.id===job.id)&&<button className="primary" onClick={()=>modal('Edit job')}>Edit job</button>}
+ {!hr&&<button className="soft" onClick={()=>match(job)}><Sparkles/>Check match</button>}{savedButton(job)}
+ <button aria-label="Copy link" onClick={()=>run(async()=>{await navigator.clipboard.writeText(location.origin+'/#job/'+job.id);toast('Link copied')})}><Copy/></button></div></>:
+ <form onSubmit={submit}>
+ {['Sign in','Create account'].includes(pop)&&<>
+ {pop==='Create account'&&<>{field('fullName','Full name','','text',true)}<label>Account type<select name="role">{options(['CANDIDATE','RECRUITER'])}</select></label></>}
+ {field('email','Email','','email',true)}{field('password','Password','','password',true)}
+ {pop==='Create account'&&<small>At least 8 characters with upper and lower case, a number and one of @$!%*?&#.</small>}
+ <button type="button" onClick={()=>modal(pop==='Sign in'?'Create account':'Sign in')}>{pop==='Sign in'?'New here? Create account':'Already registered? Sign in'}</button></>}
+ {pop==='Profile'&&<>{field('fullName','Full name',profile.fullName,'text',true)}{hr?field('title','Position',profile.title):<>{field('headline','Headline',profile.headline)}{field('location','Location',profile.location)}{field('totalExperienceYears','Years of experience',profile.totalExperienceYears,'number')}{field('about','About',profile.about,'area')}</>}</>}
+ {pop==='Upload résumé'&&<><p>PDF or DOCX · up to 10 MB</p><input name="file" type="file" accept=".pdf,.docx" required/><label className="row"><input name="primary" value="true" type="checkbox" defaultChecked/>Make primary</label></>}
+ {pop==='New company'&&<>{field('name','Company name','','text',true)}{field('industry','Industry')}{field('description','Company description','','area')}</>}
+ {['Post a job','Edit job'].includes(pop)&&<>
+ {field('title','Job title',job.title,'text',true)}{field('location','Location',job.location,'text',true)}
+ <div className="split"><label>Work mode<select name="remoteType" defaultValue={job.remoteType}>{options(modes)}</select></label><label>Job type<select name="employmentType" defaultValue={job.employmentType}>{options(types)}</select></label></div>
+ {field('description','Description',job.description,'area',true)}{field('requirements','Required skills',job.requirements,'area')}
+ <div className="split">{field('minExperienceYears','Minimum years',job.minExperienceYears||0,'number',true)}<label>Currency<select name="salaryCurrency" defaultValue={job.salaryCurrency}>{['INR','USD','EUR','GBP'].map(c=><option key={c}>{c}</option>)}</select></label>
+ {field('salaryMin','Annual minimum',job.salaryMin,'number',true)}{field('salaryMax','Annual maximum',job.salaryMax,'number',true)}</div></>}
+ {pop==='Apply'&&<><h3>{job.title} · {job.company.name}</h3>
+ <label>Share résumé<select name="resumeId" defaultValue={resumes.find(r=>r.isPrimary)?.id}>{!resumes.length&&<option value="">No document</option>}{resumeOptions}</select></label>
+ <button type="button" onClick={()=>modal('Upload résumé')}>Upload a résumé</button>
+ {field('coverLetter','Cover letter','','area',!resumes.length)}
+ <small>Your name, email, profile summary and application will be shared with this recruiter.</small></>}
+ {['Application','Review application'].includes(pop)&&<>
+ <h3>{app.job.title} · {label(app.status)}</h3><b>{app.candidate.fullName}</b><p>{app.candidate.email} · {app.candidate.headline}</p><p className="prose">{app.coverLetter}</p>
+ {app.resume&&app.status!=='WITHDRAWN'&&<button type="button" onClick={()=>run(()=>download(hr?'recruiter/applications/'+app.id+'/resume':'candidate/resumes/'+app.resume.id+'/download',app.resume.originalFilename))}><FileText/>{app.resume.originalFilename}</button>}
+ {hr&&stages.includes(app.status)?<><label>Stage<select name="status" defaultValue={app.status}>{options([...stages.slice(stages.indexOf(app.status),stages.indexOf(app.status)+2),'REJECTED'])}</select></label>{field('notes','Message visible to applicant',app.notes,'area')}</>:<><p>{app.notes}</p>{!hr&&stages.includes(app.status)&&<button type="button" onClick={()=>confirm('Withdraw permanently?')&&run(()=>mutate('candidate/applications/'+app.id+'/withdraw','PATCH',undefined,'Application withdrawn'))}>Withdraw application</button>}</>}</>}
+ {pop!=='Application'&&(pop!=='Review application'||stages.includes(app.status))&&<button className="primary" disabled={busy}>{busy?'Working…':({'Apply':'Submit application','Post a job':'Publish job','Upload résumé':'Upload','Sign in':'Sign in','Create account':'Create account'}[pop]||'Save changes')}<ArrowRight/></button>}
+ </form>}
+ {msg&&<p role="status">{msg}</p>}</section></dialog>
+ {msg&&!pop&&<aside role="status">{msg}</aside>}
+ </>
+}

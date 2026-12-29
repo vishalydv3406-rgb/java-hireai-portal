@@ -7,4 +7,4 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 USER 10001
-ENTRYPOINT ["java","-Xmx260m","-Xss512k","-XX:ActiveProcessorCount=2","-jar","app.jar"]
+ENTRYPOINT ["java","-XX:TieredStopAtLevel=1","-Xmx260m","-Xss512k","-XX:ActiveProcessorCount=2","-jar","app.jar"]

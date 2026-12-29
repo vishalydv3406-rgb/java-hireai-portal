@@ -16,6 +16,8 @@ services:
     envVars:
       - key: JWT_SECRET
         generateValue: true
+      - key: DB_NAME
+        fromDatabase: {name: hireai-db, property: database}
       - key: DB_HOST
         fromDatabase: {name: hireai-db, property: host}
       - key: DATABASE_USERNAME
