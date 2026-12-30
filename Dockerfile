@@ -27,8 +27,15 @@ COPY --from=test-ui /ui/component.js .
 COPY scripts/resume-check/check.* ./
 USER postgres
 RUN sh check.sh && touch /tmp/checked
+FROM mcr.microsoft.com/playwright:v1.56.1-noble AS layout-test
+WORKDIR /layout
+RUN npm install --ignore-scripts --no-audit --no-fund playwright@1.56.1
+COPY --from=ui /ui/dist dist
+COPY scripts/layout-check.mjs .
+RUN node layout-check.mjs && touch /tmp/layout-ok
 FROM eclipse-temurin:21-jre
 COPY --from=resume-test /tmp/checked /tmp/checked
+COPY --from=layout-test /tmp/layout-ok /tmp/layout-ok
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 USER 10001

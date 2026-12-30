@@ -1,5 +1,5 @@
 import {loadBoards} from './boards.mjs'
-import {Globe2,Briefcase,House,PanelsTopLeft,Building,RotateCw,LayoutGrid as Tiles} from 'lucide-react'
+import {Globe2,Briefcase,House,PanelsTopLeft,Building,RotateCw} from 'lucide-react'
 import Copilot from './Copilot'
 import {Pipeline,Calendar,Compare,Practice} from './Workspace'
 import {Scale} from 'lucide-react'
@@ -172,7 +172,7 @@ export default function App(){
  const company=j=><div className="row"><Logo job={j}/><div><b>{j.company.name}</b><small>{j.externalUrl?'Employer listing':sample(j)?'Sample role':j.company.verificationStatus==='PENDING'?'Unverified employer':j.company.industry}</small></div></div>
  return <>
  <header><div className="wrap bar"><button className="brand" onClick={()=>{clear();switchBoard(false);nav('Explore')}}><img src="/favicon.svg" width="36" alt=""/>Hire<span>AI</span></button>
- <nav>{menu.map(p=><button key={p} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length+stars.length>0?' '+(saved.length+stars.length):''}</button>)}</nav>
+ <nav>{menu.map(p=><button key={p} aria-current={page===p?"page":undefined} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length+stars.length>0?' '+(saved.length+stars.length):''}</button>)}</nav>
  <div className="row"><button className="icon" aria-label="Change theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
  {user&&<button aria-label="Notifications" className="icon" onClick={()=>run(async()=>{notify(await api('activity'));modal('Notifications')})}><Bell/>{alerts.filter(t=>!t.read).length||''}</button>}
  {user?<button className="soft"  onClick={()=>nav('Account')}><UserRound/>{profile.fullName?.split(' ')[0]||'Account'}</button>:<><button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></>}</div></div></header>
@@ -193,8 +193,8 @@ export default function App(){
  <div className="between line" id="results"><div className="row resultTitle"><h2>{page==='Explore'?'Job openings':page} <span className="count" aria-live="polite">{waiting?'…':filtered.length}</span></h2>
  {page==='Explore'&&<div className="sourceSwitch"><button aria-pressed={!outside} onClick={()=>switchBoard(false)}>Portal</button><button aria-pressed={outside} onClick={()=>switchBoard(true)}><Globe2/>Employer boards</button></div>}</div>
  {page==='My listings'?<button className="primary" onClick={()=>{pick({});modal(profile.company?'Post a job':'New company')}}><Plus/>{profile.company?'Post a job':'Add company'}</button>:
- <div className="row viewOpts"><span>Sort by</span><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option><option value="Skills">Skill match</option></select><div className="layouts"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><Tiles/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><Rows3/></button></div></div>}</div>
- {page!=='My listings'&&<div className="filters">{['',...modes].map((m,i)=><button key={m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{[<Briefcase/>,<House/>,<PanelsTopLeft/>,<Building/>][i]}{m?label(m):'All jobs'}</button>)}
+ <div className="row viewOpts"><span>Sort by</span><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option><option value="Skills">Skill match</option></select><div className="layouts"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><Rows3/></button></div></div>}</div>
+ {page!=='My listings'&&<div className="filters">{['',...modes].map((m,i)=><button key={m} aria-pressed={mode===m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{[<Briefcase/>,<House/>,<PanelsTopLeft/>,<Building/>][i]}{m?label(m):'All jobs'}</button>)}
  <select aria-label="Employment type" value={type} onChange={e=>kind(e.target.value)}><option value="">Job type</option>{options(types)}</select>
  {onBoard?<button className="outline" disabled={!directory} onClick={()=>{receive(null);syncNow(x=>x+1)}}><RotateCw/>Refresh</button>:<button className={real?'chosen':'outline'} onClick={()=>onlyReal(!real)}>{real&&<Check/>}Hide samples</button>}
  {(q||mode||type||loc||real)&&<button onClick={clear}>Clear filters</button>}</div>}

@@ -166,3 +166,24 @@ dialog .primary,.panel .primary{border-radius:12px}
 @media(min-width:761px) and (max-width:900px){.hero .sky{width:66%}.search{width:91%}.search .primary{padding:12px}}
 @media(min-width:761px) and (max-width:1000px){.stack .cardTop{display:flex;align-items:stretch}.stack .card .title{margin:2px 0}.stack .card .meta{margin-bottom:4px}}
 @media(max-width:760px){.bar .brand img{width:30px}.bar .brand{font-size:22px}}
+.intro h1{word-spacing:.055em;letter-spacing:-.052em}
+.intro em{letter-spacing:-.056em}
+.card .title{letter-spacing:-.035em}
+@media(max-width:760px){
+ .intro h1{max-width:65%;font-size:clamp(32px,8.8vw,48px)}
+ .hero .sky{height:215px;width:clamp(390px,105%,500px);right:-42px}
+ .coach[open]{max-height:96dvh}
+ .bar nav{flex-wrap:wrap}
+ .cardTop .between>.row:first-child{min-width:0}
+ .cardTop .between>.row+.row{flex-shrink:0}
+ .card .foot b{overflow-wrap:anywhere;min-width:0}
+}
+@media(max-width:385px){
+ .hero .sky{right:-54px;height:190px;width:360px}
+ .hero{padding-inline:12px}.intro h1{font-size:30px}
+ .line .viewOpts{gap:0}.layouts button{padding:5px}
+ .cardTop{padding:12px}.card .foot{padding-inline:5px}
+ .bar .icon svg{height:16px;width:16px}
+ .popular{gap:4px}.popular button{font-size:10px}
+}
+.filters .chosen[aria-pressed=true]{color:var(--paper);background:var(--ink);box-shadow:none}
