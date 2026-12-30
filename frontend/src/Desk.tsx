@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef,useMemo} from 'react'
-import {ArrowUpRight,Layers,LayoutGrid,BriefcaseBusiness,Users,CalendarDays,Sparkles,ClipboardList,Search,Bell,CircleHelp,Plus,Download,Maximize2,Minimize2,ChevronLeft,ChevronRight,MoreHorizontal,Sun,Moon,Bookmark,Compass,FileText,Menu,X,Settings,ArrowRight,Check,Clock} from 'lucide-react'
+import {ArrowUpRight,Layers,LayoutGrid,BriefcaseBusiness,Users,CalendarDays,Sparkles,ClipboardList,Search,Bell,CircleHelp,Plus,Download,Maximize2,Minimize2,ChevronLeft,ChevronRight,MoreHorizontal,Sun,Moon,Bookmark,Compass,FileText,Menu,X,Settings,ArrowRight} from 'lucide-react'
 import {api} from './services/api'
 
 const phases={APPLIED:'New',UNDER_REVIEW:'In review',SHORTLISTED:'Shortlisted',INTERVIEW_SCHEDULED:'Interview',OFFERED:'Offered',REJECTED:'Rejected',WITHDRAWN:'Withdrawn'}

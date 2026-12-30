@@ -76,3 +76,32 @@ await request(path+'/'+saved.id,login.accessToken,null,'DELETE')
 assert.equal((await request(path,login.accessToken)).length,0)
 console.log('PASS saved resume UI: consent, retrieval, 75% overlap, privacy reset, deletion')
 w.close()
+
+// All data and accounts below exist only in the build's disposable PostgreSQL.
+async function createRecruiter(){
+ const session=await request('auth/register',null,{...account(),role:'RECRUITER'})
+ await request('companies',session.accessToken,{name:'Hiring '+crypto.randomUUID()})
+ return session.accessToken
+}
+const recruiter=await createRecruiter()
+const otherRecruiter=await createRecruiter()
+const role=await request('recruiter/jobs',recruiter,{title:'Platform Engineer',description:'Build APIs with Java and SQL.',employmentType:'FULL_TIME',location:'Bengaluru',remoteType:'HYBRID',minExperienceYears:1})
+const application=await request('candidate/applications',login.accessToken,{jobId:role.id,coverLetter:'Synthetic application for the isolated dashboard test.'})
+for(const status of ['UNDER_REVIEW','SHORTLISTED','INTERVIEW_SCHEDULED']){
+ await request('recruiter/applications/'+application.id+'/status',recruiter,
+  status==='INTERVIEW_SCHEDULED'?{status,scheduledAt:new Date(Date.now()+86400000).toISOString(),meetingLink:'https://example.invalid/meeting'}:{status},'PATCH')
+}
+for(const [token,kind,owns] of [[recruiter,'recruiter',true],[otherRecruiter,'recruiter',false],[login.accessToken,'candidate',true],[outsider.accessToken,'candidate',false]]){
+ const listed=(await request(kind+'/applications',token)).content
+ const calendar=await request('activity/schedule',token)
+ assert.equal(listed.length,Number(owns),kind+' application scope')
+ assert.equal(calendar.length,Number(owns),kind+' schedule scope')
+ if(owns){
+  assert.equal(listed[0].id,application.id)
+  assert.equal(calendar[0].application_id,application.id)
+  assert.ok(Date.parse(calendar[0].scheduled_at)>Date.now())
+ }
+}
+await request('candidate/applications/'+application.id+'/withdraw',login.accessToken,null,'PATCH')
+assert.equal((await request('activity/schedule',recruiter)).length,0)
+console.log('PASS dashboard scopes: two recruiters, two candidates, scheduling and withdrawal')

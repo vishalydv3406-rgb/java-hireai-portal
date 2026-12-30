@@ -146,7 +146,8 @@ export default function App(){
    if(pop==='Sign in'||pop==='Create account'){
     const data=await api(pop==='Sign in'?'auth/login':'auth/register','POST',d)
     if(!preview&&job.id&&!job.externalUrl&&!sample(job)&&data.user.role==='CANDIDATE')history.replaceState(null,'','#job/'+job.id)
-    if(preview)history.replaceState(null,'',location.pathname);login(data);location.reload();return
+    if(preview)history.replaceState(null,'',location.pathname)
+    login(data);location.reload();return
    }
    if(pop==='Profile')return mutate(role+'profile','PUT',d,'Profile updated')
    if(pop==='New company'){await mutate('companies','POST',d,'Company linked. You can now publish a job.');pick({});modal('Post a job');return}
@@ -268,7 +269,7 @@ export default function App(){
  <button aria-label="Copy link" onClick={()=>run(async()=>{await navigator.clipboard.writeText(job.externalUrl||location.origin+'/#job/'+job.id);toast('Link copied')})}><Copy/></button></div></>:
  <form onSubmit={submit}>
  {['Sign in','Create account'].includes(pop)&&<>
- {pop==='Create account'&&<>{field('fullName','Full name','','text',true)}<label>Account type<select name="role">{options(['CANDIDATE','RECRUITER'])}</select></label></>}
+ {pop==='Create account'&&<>{field('fullName','Full name','','text',true)}<label>Account type<select name="role" defaultValue={route==="#recruiter-preview"?"RECRUITER":"CANDIDATE"}>{options(['CANDIDATE','RECRUITER'])}</select></label></>}
  {field('email','Email','','email',true)}{field('password','Password','','password',true)}
  {pop==='Create account'&&<small>At least 8 characters with upper and lower case, a number and one of @$!%*?&#.</small>}
  <button type="button" onClick={()=>modal(pop==='Sign in'?'Create account':'Sign in')}>{pop==='Sign in'?'New here? Create account':'Already registered? Sign in'}</button></>}
