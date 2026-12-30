@@ -170,7 +170,8 @@ public class JobService {
                 job.getStatus(),
                 job.getPublishedAt(),
                 job.getApplicationsCount(),
-                com.hireai.ai.service.AiService.skills(job.getTitle()+" "+job.getDescription()+" "+job.getRequirements())
+                com.hireai.ai.service.AiService.skills(job.getTitle()+" "+job.getDescription()+" "+job.getRequirements()+" "+job.getResponsibilities()),
+                job.getDescription(), job.getResponsibilities(), job.getRequirements(), job.getBenefits(), job.getClosesAt()
         );
     }
 

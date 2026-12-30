@@ -80,7 +80,8 @@ public class JobDtos {
         Job.JobStatus status,
         Instant publishedAt,
         int applicationsCount,
-        List<String> requiredSkills
+        List<String> requiredSkills,
+        String description, String responsibilities, String requirements, String benefits, Instant closesAt
     ) {}
 
     public record JobDetailResponse(
