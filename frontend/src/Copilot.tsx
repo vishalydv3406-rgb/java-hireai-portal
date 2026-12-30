@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react'
 import {Sparkles,ArrowUpRight,ArrowUp,X,RotateCcw,ChartNoAxesColumn} from 'lucide-react'
-import {retrieve,demand,synthesis} from './retrieval.mjs'
+import {retrieve,demand,synthesis,promptFor,checkedDraft} from './retrieval.mjs'
 import './copilot.css'
 
 async function loadWriter(){
@@ -9,10 +9,6 @@ async function loadWriter(){
  return pipeline('text2text-generation','Xenova/flan-t5-small',{dtype:'q8',device:'wasm'})
 }
 let writer:ReturnType<typeof loadWriter>
-function facts(j,pay){
- return [j.title,j.company.name,j.location,j.remoteType,j.employmentType,pay(j),
-  j.minExperienceYears==null?'Experience unspecified':j.minExperienceYears+'+ years',j.requiredSkills.join(', ')].filter(Boolean).join(' · ')
-}
 function Draft({rows,q,pay}){
  const [note,set]=useState(''),[busy,wait]=useState(false)
  async function write(){
@@ -20,10 +16,8 @@ function Draft({rows,q,pay}){
   try{
    writer??=loadWriter()
    const generate=await writer
-   const context=rows.slice(0,3).map((j,i)=>'['+(i+1)+'] '+facts(j,pay).slice(0,295)).join('\n')
-   const result:any=await generate('Answer the question using only these job listings.\n'+context+'\nQuestion: '+q+'\nAnswer:',{max_new_tokens:64,do_sample:false})
-   const answer=result[0]?.generated_text?.trim()
-   set(answer?'Local AI draft · Check against sources below — '+answer:'No draft available. Use the verified matches below.')
+   const result:any=await generate(promptFor(rows,q,pay),{max_new_tokens:64,do_sample:false})
+   set(checkedDraft(rows,q,pay,result[0]?.generated_text))
   }catch{
    writer=undefined
    set('Local model unavailable on this device. Your cited matches still work.')
@@ -65,17 +59,17 @@ export default function Copilot({jobs,openJob,pay}){
  <small>{j.company.name} · {j.requiredSkills.length-missing.length}/{j.requiredSkills.length} skills {j.id.startsWith('50000000-')?'· Sample':''}</small>
  <progress value={j.requiredSkills.length-missing.length} max={j.requiredSkills.length}/>{missing.length?'To learn — '+missing.join(', '):'All listed skills covered'}</button>)}
  </>:<>
- {!history.length&&<><h2>Where do you want to work?</h2><p>Ask about pay, skills or work modes across {jobs.length} public listings. Try “Remote Java jobs”. I’ll link each result to its source.</p><small>Only listing summaries are searched. Chats stay in this tab.</small></>}
+ {!history.length&&<><h2>Where do you want to work?</h2><p>Ask about pay, skills or work modes across {jobs.length} public listings. Try “Java jobs”. I’ll link each result to its source.</p><small>Only listing summaries are searched. Chats stay in this tab.</small></>}
  {history.map(({q,rows,id})=><div key={id}><div className="question">{q}</div>
  <p>{synthesis(rows,q)}</p>
- {!!rows.length&&<><Draft rows={rows} q={q} pay={pay}/><small>Sources · {rows.length} matches · AI draft uses up to three</small></>}
+ {!!rows.length&&<><Draft rows={rows} q={q} pay={pay}/><small>Sources · {rows.length} {rows.length===1?"match":"matches"} · AI draft uses up to three</small></>}
  {rows.map((j,i)=><button className="evidence" key={j.id} onClick={()=>visit(j.id)}><b>[{i+1}] {j.title} <ArrowUpRight size={14}/></b>
  <small>{j.company.name} · {j.location} · {j.remoteType} {j.id.startsWith('50000000-')?'· Sample':''}</small>
  {pay(j)} {j.minExperienceYears!=null?' · '+j.minExperienceYears+'+ years':''}
  <small>{j.requiredSkills.join(' · ')}</small></button>)}</div>)}
  </>}
  </div>
- {!plan&&<div className="composer"><div className="row chips">{prompts.map(s=><button key={s} className="chip" onClick={()=>ask(s)}>{s}</button>)}</div>
+ {!plan&&<div className="composer"><div className="row chips">{prompts.map(s=><button key={s} disabled={!jobs.length} className="chip" onClick={()=>ask(s)}>{s}</button>)}</div>
  <form className="row" onSubmit={e=>{e.preventDefault();ask(query)}}><input maxLength={200} aria-label="Ask about jobs" placeholder="Ask about jobs…" value={query} onChange={e=>type(e.target.value)}/><button aria-label="Send question" disabled={!query.trim()||!jobs.length}><ArrowUp/></button></form></div>}
  </dialog></>
 }

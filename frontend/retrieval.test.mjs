@@ -7,3 +7,15 @@ for(const [q,ids] of [['remote Java jobs',[1]],['Bangalore full-time freshers',[
  test(q,()=>assert.deepEqual(retrieve(jobs,q,[1,2]).map(j=>j.id),ids))
 test('demand counts published roles',()=>assert.deepEqual(demand(jobs),[['SQL',2],['Java',1]]))
 test('no exchange rate assumptions',()=>assert.match(synthesis([jobs[0],{...jobs[1],salaryCurrency:'USD'}],'pay'),/different currencies/))
+import {checkedDraft,promptFor} from './src/retrieval.mjs'
+test('only grounded skill drafts pass',()=>{
+ const q='Skills for the first one',pay=()=>'$100'
+ assert.match(promptFor(jobs,q,pay),/required skills are Java, SQL/)
+ for(const bad of ['[1]','','Java','Java, SQL and Scala'])assert.match(checkedDraft(jobs,q,pay,bad),/^From source/)
+ assert.match(checkedDraft(jobs,q,pay,'Java, SQL'),/^Local AI/)
+})
+test('currency groups and natural phrasing',()=>{
+ const pair=[jobs[0],{...jobs[1],salaryCurrency:'USD'}]
+ assert.match(synthesis(pair,'pay'),/INR 5 .*USD 20/)
+ assert.equal(retrieve(pair,'Are there any jobs that pay in dollars?')[0].id,2)
+})
