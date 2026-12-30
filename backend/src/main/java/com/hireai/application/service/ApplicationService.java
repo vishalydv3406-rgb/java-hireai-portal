@@ -199,6 +199,7 @@ public class ApplicationService {
                 compLogo,
                 app.getCandidate().getId(),
                 app.getCandidate().getFullName(),
+                app.getCandidate().getTotalExperienceYears(),
                 app.getCandidate().getUser() != null ? app.getCandidate().getUser().getEmail() : null,
                 resId,
                 resName,

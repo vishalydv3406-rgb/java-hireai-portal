@@ -35,6 +35,7 @@ public class ApplicationDtos {
             String companyLogoUrl,
             UUID candidateId,
             String candidateName,
+            BigDecimal totalExperienceYears,
             String candidateEmail,
             UUID resumeId,
             String resumeFilename,

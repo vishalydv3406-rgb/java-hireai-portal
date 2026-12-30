@@ -1,3 +1,4 @@
+import {Desk} from './Desk'
 import {loadBoards} from './boards.mjs'
 import {Globe2,Briefcase,House,PanelsTopLeft,Building,RotateCw} from 'lucide-react'
 import Copilot from './Copilot'
@@ -29,7 +30,9 @@ function Logo({job:j}){
 const sample=j=>j.id.startsWith('50000000-0000-0000-0000-')
 export default function App(){
  const user=session()?.user,hr=user?.role==='RECRUITER',role=hr?'recruiter/':'candidate/'
- const [page,go]=state(hr?'My listings':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
+ const [route,setRoute]=state(location.hash)
+ const preview=!user&&['#recruiter-preview','#candidate-preview'].includes(route)
+ const [page,go]=state(user||preview?'Dashboard':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
  const [jobs,setJobs]=state<any[]>([]),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
  const [compare,choose]=state<string[]>([])
  const [skills,preferences]=state('')
@@ -94,6 +97,11 @@ export default function App(){
  useEffect(()=>{document.documentElement.dataset.theme=localStorage.theme=dark?'dark':'light'},[dark])
  useEffect(()=>{if(pop){dialog.current.showModal();dialog.current.scrollTop=0}else dialog.current.close()},[pop])
  useEffect(()=>{if(msg){let t=setTimeout(()=>toast(''),4200);return ()=>clearTimeout(t)}},[msg])
+ useEffect(()=>{
+  function change(){setRoute(location.hash);go(user||['#recruiter-preview','#candidate-preview'].includes(location.hash)?'Dashboard':'Explore');modal('');window.scrollTo(0,0)}
+  window.addEventListener('hashchange',change)
+  return ()=>window.removeEventListener('hashchange',change)
+ },[user?.id])
  async function run(fn){
   if(busy)return
   setBusy(true)
@@ -109,9 +117,9 @@ export default function App(){
    setJobs(publicJobs);profileSet(profile);track(applications);posts(own);save(bookmarks);files(documents)
   }catch(e){fail(e.message)}finally{load(false)}
  }
- useEffect(()=>{refresh().then(()=>{if(location.hash.startsWith('#job/'))openJob(location.hash.slice(5))})},[])
+ useEffect(()=>{if(preview)return;refresh().then(()=>{if(location.hash.startsWith('#job/'))openJob(location.hash.slice(5))})},[preview])
  function nav(p){
-  if(!user&&!['Explore','Match lab'].includes(p)){modal('Sign in');return}
+  if(!user&&!preview&&!['Explore','Match lab'].includes(p)){modal('Sign in');return}
   modal('');go(p);window.scrollTo(0,0)
  }
  function openJob(id){run(async()=>{pick(await api('jobs/'+id));modal('Role details')})}
@@ -123,7 +131,7 @@ export default function App(){
   run(async()=>{const exists=saved.includes(id);await api('candidate/saved/'+id,exists?'DELETE':'PUT');save(exists?saved.filter(x=>x!==id):[...saved,id]);toast(exists?'Removed from saved jobs':'Saved to your shortlist')})
  }
  function match(j){pick(j);result(null);step(0);nav('Match lab')}
- const menu=hr?['Explore','My listings','Applicants']:['Explore','Saved','Applications','Match lab']
+ const menu=['Explore','Saved','Applications','Match lab']
  const onBoard=page==='Explore'&&outside
  const waiting=page==='My listings'?loading:onBoard?!directory:loading||(page==='Saved'&&needsFeed&&!directory)
  const filtered=(page==='My listings'?mine:page==='Saved'?combined:onBoard?employerJobs:jobs).filter(j=>page==='My listings'||((!real||!sample(j))&&(page!=='Saved'||pinned(j))&&
@@ -137,11 +145,11 @@ export default function App(){
   run(async()=>{
    if(pop==='Sign in'||pop==='Create account'){
     const data=await api(pop==='Sign in'?'auth/login':'auth/register','POST',d)
-    if(job.id&&!job.externalUrl&&!sample(job)&&data.user.role==='CANDIDATE')history.replaceState(null,'','#job/'+job.id)
-    login(data);location.reload();return
+    if(!preview&&job.id&&!job.externalUrl&&!sample(job)&&data.user.role==='CANDIDATE')history.replaceState(null,'','#job/'+job.id)
+    if(preview)history.replaceState(null,'',location.pathname);login(data);location.reload();return
    }
    if(pop==='Profile')return mutate(role+'profile','PUT',d,'Profile updated')
-   if(pop==='New company')return mutate('companies','POST',d,'Company linked. You can now publish a job.')
+   if(pop==='New company'){await mutate('companies','POST',d,'Company linked. You can now publish a job.');pick({});modal('Post a job');return}
    if(pop==='Upload résumé'){
      await mutate('candidate/resumes','POST',f,'Résumé saved')
      if(page!=='Account'&&job.id)modal('Apply')
@@ -171,11 +179,15 @@ export default function App(){
  const savedButton=j=>!hr&&<button aria-label={pinned(j)?'Unsave job':'Save job'} className="icon" onClick={()=>saveRole(j)}><Bookmark fill={pinned(j)?'currentColor':'none'}/></button>
  const company=j=><div className="row"><Logo job={j}/><div><b>{j.company.name}</b><small>{j.externalUrl?'Employer listing':sample(j)?'Sample role':j.company.verificationStatus==='PENDING'?'Unverified employer':j.company.industry}</small></div></div>
  return <>
- <header><div className="wrap bar"><button className="brand" onClick={()=>{clear();switchBoard(false);nav('Explore')}}><img src="/favicon.svg" width="36" alt=""/>Hire<span>AI</span></button>
- <nav>{menu.map(p=><button key={p} aria-current={page===p?"page":undefined} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length+stars.length>0?' '+(saved.length+stars.length):''}</button>)}</nav>
+ {!user&&!preview&&<header><div className="wrap bar"><button className="brand" onClick={()=>{clear();switchBoard(false);nav('Explore')}}><img src="/favicon.svg" width="36" alt=""/>Hire<span>AI</span></button>
+ <nav>{menu.map(p=><button key={p} aria-current={page===p?"page":undefined} className={page===p?'active':''} onClick={()=>{clear();nav(p)}}>{p==='Match lab'&&<Sparkles/>}{p}{p==='Saved'&&saved.length+stars.length>0?' '+(saved.length+stars.length):''}</button>)}<a className="tryDesk" href="#recruiter-preview">Dashboards</a></nav>
  <div className="row"><button className="icon" aria-label="Change theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
- {user&&<button aria-label="Notifications" className="icon" onClick={()=>run(async()=>{notify(await api('activity'));modal('Notifications')})}><Bell/>{alerts.filter(t=>!t.read).length||''}</button>}
- {user?<button className="soft"  onClick={()=>nav('Account')}><UserRound/>{profile.fullName?.split(' ')[0]||'Account'}</button>:<><button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></>}</div></div></header>
+<button onClick={()=>modal('Sign in')}>Sign in</button><button className="primary" onClick={()=>modal('Create account')}>Join free <ArrowUpRight/></button></div></div></header>}
+ <Desk key={preview?route:user?.id||'public'} user={user} preview={preview} hr={preview?route==='#recruiter-preview':hr} page={page} nav={p=>{clear();nav(p)}} profile={profile} apps={apps} alerts={alerts} dark={dark} theme={theme}
+ create={()=>{pick({});modal(profile.company?'Post a job':'New company')}}
+ notify={()=>run(async()=>{notify(await api('activity'));modal('Notifications')})}
+ review={id=>run(()=>showApplication(id))} login={()=>modal('Sign in')} loading={loading} error={error} retry={refresh}
+ count={hr?mine.filter(j=>j.status==='PUBLISHED').length:saved.length+stars.length} resumes={resumes}>
  <main className="wrap">
  {error&&<div className="panel" role="alert">{error} <button onClick={refresh}>Retry</button></div>}
  {page==='Explore'&&<section className="hero" onPointerMove={e=>{
@@ -237,8 +249,8 @@ export default function App(){
  <div className="tags">{fit.matchedSkills.map(s=><span key={s} className="tint0">✓ {s}</span>)}{fit.missingSkills.map(s=><span key={s} className="tint2">Missing · {s}</span>)}</div>
  {fit.recommendations.map(t=><p key={t}>{t}</p>)}<Semantic key={JSON.stringify(fit.source)} role={fit.source.jobTitle+" "+fit.source.jobDescription} resume={fit.source.resumeText}/><hr/>
  <Practice key={JSON.stringify(fit.source)} questions={fit.questions} index={index} step={step}/></>}</section></div></>}
- </main>
- <Copilot key={(user?.id||user?.email||"guest")+resumes.map(r=>r.id).join()} resumes={resumes} jobs={real?jobs.filter(j=>!sample(j)):jobs} openJob={openJob} pay={pay}/>
+ </main></Desk>
+ {!preview&&(!hr||page==='Explore')&&<Copilot key={(user?.id||user?.email||"guest")+resumes.map(r=>r.id).join()} resumes={resumes} jobs={real?jobs.filter(j=>!sample(j)):jobs} openJob={openJob} pay={pay}/>}
  <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
  <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
  {pop==='Notifications'?<>
@@ -275,7 +287,7 @@ export default function App(){
  {field('coverLetter','Cover letter','','area',!resumes.length)}
  <small>Your name, email, profile summary and application will be shared with this recruiter.</small></>}
  {['Application','Review application'].includes(pop)&&<>
- <h3>{app.job.title} · {label(app.status)}</h3><b>{app.candidate.fullName}</b><p>{app.candidate.email} · {app.candidate.headline}</p><p className="prose">{app.coverLetter}</p>
+ <h3>{app.job.title} · {label(app.status)}</h3>{app.matchScore!=null&&<small>{app.matchScore}% keyword overlap with submitted résumé</small>}<b>{app.candidate.fullName}</b><p>{app.candidate.email} · {app.candidate.headline}</p><p className="prose">{app.coverLetter}</p>
  {app.resume&&app.status!=='WITHDRAWN'&&<button type="button" onClick={()=>run(()=>download(hr?'recruiter/applications/'+app.id+'/resume':'candidate/resumes/'+app.resume.id+'/download',app.resume.originalFilename))}><FileText/>{app.resume.originalFilename}</button>}
  <div className="item">{app.events.map((t,i)=><small key={i}>{label(t.new_status)} · {new Date(t.created_at).toLocaleString()}</small>)}</div>
  {app.meeting&&<Calendar app={app}/>}{app.meeting&&<p>Interview · {new Date(app.meeting.scheduled_at).toLocaleString()}<br/><a href={app.meeting.meeting_link} target="_blank" rel="noopener noreferrer">Open meeting link</a></p>}
