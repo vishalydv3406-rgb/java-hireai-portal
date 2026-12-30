@@ -4,7 +4,7 @@ COPY frontend/package.json .
 RUN npm install --no-audit --no-fund --ignore-scripts
 COPY frontend .
 ENV NODE_OPTIONS=--max-old-space-size=3072
-RUN npm run build
+RUN node --test retrieval.test.mjs && npm run build
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY backend/pom.xml .

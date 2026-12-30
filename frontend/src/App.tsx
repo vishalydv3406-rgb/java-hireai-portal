@@ -1,3 +1,4 @@
+import Copilot from './Copilot'
 import {Pipeline,Calendar,Compare,Practice} from './Workspace'
 import {Scale} from 'lucide-react'
 import Semantic from "./Semantic"
@@ -186,6 +187,7 @@ export default function App(){
  {fit.recommendations.map(t=><p key={t}>{t}</p>)}<Semantic key={JSON.stringify(fit.source)} role={fit.source.jobTitle+" "+fit.source.jobDescription} resume={fit.source.resumeText}/><hr/>
  <Practice key={JSON.stringify(fit.source)} questions={fit.questions} index={index} step={step}/></>}</section></div></>}
  </main>
+ <Copilot key={user?.id||"guest"} jobs={jobs} openJob={openJob} pay={pay}/>
  <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
  <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
  {pop==='Notifications'?<>
