@@ -19,3 +19,26 @@ test('currency groups and natural phrasing',()=>{
  assert.match(synthesis(pair,'pay'),/INR 5 .*USD 20/)
  assert.equal(retrieve(pair,'Are there any jobs that pay in dollars?')[0].id,2)
 })
+import {detect,evidence,matchSkills} from './src/retrieval.mjs'
+const complete={...jobs[0],description:'Develop the internal portal. Maintain payroll integrations.',benefits:'Flexible hours',responsibilities:'Maintain payments',requirements:'Knowledge of billing'}
+test('indexes all four job sections',()=>{
+ for(const word of ['payroll','flexible','payments','billing'])assert.equal(retrieve([complete],word).length,1)
+ assert.match(evidence(complete,'benefits'),/Flexible hours/)
+ assert.match(evidence(complete,'payroll'),/Maintain payroll/)
+})
+test('no invented benefits or closed roles',()=>{
+ assert.deepEqual(retrieve(jobs,'benefits for the first one',[1]),[])
+ assert.deepEqual(retrieve([{...complete,closesAt:'2000-01-01'}],'all jobs'),[])
+})
+test('personal matching uses whole skills and excludes hidden roles',()=>{
+ assert.deepEqual(detect('JavaScript, C++ and Spring Boot',['Java','C++','Spring Boot','C#']),['C++','Spring Boot'])
+ const hits=matchSkills(jobs,['Java','Rust'])
+ assert.equal(hits.length,1)
+ assert.equal(hits[0].coverage,50)
+ assert.deepEqual(hits[0].missing,['SQL'])
+})
+test('rejects salary swaps and invented text',()=>{
+ const pay=j=>String(j.salaryMax)
+ assert.doesNotMatch(checkedDraft(jobs,'salary',pay,'20'),/^Local AI/)
+ assert.doesNotMatch(checkedDraft([complete],'benefits',pay,'Flexible hours plus bonus'),/^Local AI/)
+})

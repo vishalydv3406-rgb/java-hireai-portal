@@ -20,3 +20,13 @@
 .composer input{flex:1}
 @media(max-width:600px){.coach[open]{margin:auto;height:94dvh;max-height:94dvh}.launchAI{bottom:12px;padding:11px 14px}.coachTop{padding:10px}.coachBody{padding:14px}.coach .chip{font-size:12px;padding:7px 9px}}
 .coachBody{position:relative}.coachTop button:hover{color:var(--violet)}.coachBody>div:last-child{scroll-margin-top:15px}
+.boardChoice{padding:0 18px 12px;justify-content:space-between}
+.boardChoice select{width:auto;flex:1;font-size:14px;padding:9px}
+.boardChoice button{padding:5px}
+.privateFit{border-radius:16px;background:var(--paper);padding:15px;margin-bottom:12px}
+.privateFit textarea{min-height:82px;resize:vertical}
+.privateFit select,.privateFit textarea{display:block;width:100%;margin:12px 0}
+.snippet{display:block;font-size:13px;line-height:1.55;border-left:3px solid var(--violet);padding-left:10px;margin-top:10px}
+.rankBtn{margin-top:16px}
+.coachBody{min-height:0}
+@media(max-height:580px){.coach[open]{overflow:auto}.coachBody{min-height:230px}}
