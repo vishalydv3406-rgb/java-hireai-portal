@@ -289,7 +289,7 @@ export default function App(){
  {fit.recommendations.map(t=><p key={t}>{t}</p>)}<Semantic key={JSON.stringify(fit.source)} role={fit.source.jobTitle+" "+fit.source.jobDescription} resume={fit.source.resumeText}/><hr/>
  <Practice key={JSON.stringify(fit.source)} questions={fit.questions} index={index} step={step}/></>}</section></div></>}
  </main></Desk>
- {!preview&&(!hr||page==='Explore')&&<Copilot key={(user?.id||user?.email||"guest")+resumes.map(r=>r.id).join()} resumes={resumes} jobs={real?jobs.filter(j=>!sample(j)):jobs} openJob={openJob} pay={pay}/>}
+ {!preview&&(!hr||page==='Explore')&&<Copilot key={"copilot:"+(user?.id||user?.email||"guest")+resumes.map(r=>r.id).join()} resumes={resumes} jobs={real?jobs.filter(j=>!sample(j)):jobs} openJob={openJob} pay={pay}/>}
  <dialog ref={dialog} onCancel={()=>modal('')} onClick={e=>{if(e.target===dialog.current)modal('')}}>
  <section key={pop}><div className="between"><h2>{pop}</h2><button className="icon" aria-label="Close" onClick={()=>modal('')}><X/></button></div>
  {pop==='Notifications'?<>

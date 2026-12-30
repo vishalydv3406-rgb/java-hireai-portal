@@ -7,7 +7,6 @@ const browser=await chromium.launch({args:['--no-sandbox']})
 try {
  for(const width of [320,390,768,1024,1440]){
   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'})
-  page.on('pageerror',err=>console.error('UI error',err.message))
   const job={id:'example',status:'PUBLISHED',title:'Senior Java Backend Engineer',company:{name:'Example Studio'},remoteType:'HYBRID',employmentType:'FULL_TIME',location:'Bengaluru, India',requiredSkills:['Java','Spring Boot'],salaryCurrency:'INR',salaryMin:1000000,salaryMax:1800000}
   let release
   const backendReady=new Promise(resolve=>{release=resolve})
@@ -58,19 +57,15 @@ try {
    await page.getByRole('button',{name:'Shrink chart'}).click()
   }
   if(width===390||width===1440){
-   await page.addInitScript(()=>{
-    if(location.origin!=='http://localhost')return
-    const role=location.search.slice(1)
-    sessionStorage.setItem('hire',JSON.stringify({user:{role,id:'fixture'},expires:Date.now()+60000}))
-   })
    for(const role of ['CANDIDATE','RECRUITER']){
-    await page.goto('about:blank')
-    await page.goto('http://localhost/?'+role)
+    await page.evaluate(role=>sessionStorage.setItem('hire',JSON.stringify({user:{role,id:'fixture'},expires:Date.now()+60000})),role)
+    await page.reload()
     await page.getByRole('heading',{name:'Welcome back, Alex.'}).waitFor({timeout:7000})
     const hr=role==='RECRUITER'
     assert.equal(await page.getByRole('button',{name:'Create listing'}).count(),hr?1:0)
     assert.equal(await page.getByRole('button',{name:'Open Match lab'}).count(),hr?0:1)
     await fit(role+' signed-in')
+    assert.equal(await page.locator('.desk').count(),1,'workspace must stay unique after account updates')
    }
   }
   await page.close()
