@@ -54,3 +54,12 @@ Vercel serves the Vite project from frontend. The production browser uses the Re
 - Match lab offers timed interview practice, progress tracking and downloadable notes. Answers stay in the browser and reset when leaving the exercise.
 - Applications and Applicants include interactive stage counts, filtering, CSV export and calendar downloads for video interviews. Calendar events default to one hour.
 - For an existing v7 Render instance, the one-time import runs only with HIREAI_IMPORT_ENABLED=true and a fresh Neon target. The source DB_HOST, DATABASE_USERNAME and DATABASE_PASSWORD remain distinct from the target SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD. Pause writes with HIREAI_MAINTENANCE=true on the source deployment before taking the snapshot. The target verifies all table copies before committing a portal_import marker. Disable import after verification. Fresh installations do not need these migration flags.
+
+### Career copilot
+
+Open **Ask HireAI** and choose the portal or one employer board. The portal uses published job fields. External roles come from the [Ashby public posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) via an allowlist at `GET /api/v1/jobs/board/{board}`. Results are cached in server memory for 15 minutes per board. Only listed jobs with matching employer links are included. Applications for these jobs happen on the employer site. Dates, availability and terms should be verified there.
+
+- Search uses BM25 scoring, field filters, follow-up references and plain-text evidence. Try “SQL jobs in India” or “Benefits for the first one”. Listings are searched within one source at a time.
+- Optional in-browser Flan-T5 loads from Hugging Face on request. Only exact field answers or matching excerpts are shown as drafts. Model errors leave the search results usable. There is no model training or paid inference service.
+- **Résumé & skills** uses pasted text or an explicitly chosen account document. The existing authenticated résumé endpoint verifies ownership. The browser extracts skill names from the active vocabulary, discards the text after successful matching and ranks by keyword overlap. Closing private mode clears matches. A percentage is not a prediction of hiring outcomes.
+- Run `cd frontend && node --test retrieval.test.mjs` and `cd backend && mvn test` from the repository root in separate shells.

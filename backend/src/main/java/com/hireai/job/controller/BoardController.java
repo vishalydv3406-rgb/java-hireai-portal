@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 public class BoardController {
-    private static final Map<String,String> BOARDS = Map.of("notion","Notion","posthog","PostHog");
+    private static final Map<String,String> BOARDS = Map.of("notion","Notion","ema","Ema","bolna","Bolna AI");
     private final Map<String,Snapshot> snapshots = new ConcurrentHashMap<>();
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final ObjectMapper mapper;
@@ -55,7 +55,7 @@ public class BoardController {
             String url=job.path("jobUrl").asText("");
             String title=job.path("title").asText("");
             if(!job.path("isListed").asBoolean(false)||title.isBlank()
-                    ||!url.startsWith("https://jobs.ashbyhq.com/"+board+"/"))continue;
+                    ||!url.toLowerCase(Locale.ROOT).startsWith("https://jobs.ashbyhq.com/"+board+"/"))continue;
             String text=job.path("descriptionPlain").asText("");
             String mode=job.path("workplaceType").asText(job.path("isRemote").asBoolean()?"Remote":"Unspecified");
             String type=job.path("employmentType").asText("Unspecified").replaceAll("([a-z])([A-Z])","$1_$2");

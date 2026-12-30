@@ -87,7 +87,7 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  },[board,version])
  const jobs=(board?feed?.jobs||[]:local).filter(active)
  const skills=demand(jobs)
- const previous=history.at(-1)?.rows||[]
+ const previous=[...history].reverse().find(h=>h.rows.length)?.rows||[]
  function reset(){update([]);type('');check([]);view(false);personalize(false)}
  function ask(s){
   const q=s.trim()
@@ -112,7 +112,7 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  <button aria-label="Close assistant" onClick={()=>ref.current.close()}><X size={20}/></button></div>
  <div className="row coachTabs"><button aria-pressed={!plan} onClick={()=>view(false)}>Job chat</button><button aria-pressed={plan} onClick={()=>view(true)}><ChartNoAxesColumn size={17}/>Résumé & skills</button></div>
  <div className="boardChoice row"><select aria-label="Listing source" value={board} onChange={e=>{reset();load(null);fail(false);choose(e.target.value)}}>
- <option value="">HireAI portal</option><option value="notion">Notion · Ashby</option><option value="posthog">PostHog · Ashby</option></select>
+ <option value="">HireAI portal</option><option value="notion">Notion · Ashby</option><option value="ema">Ema · Ashby</option><option value="bolna">Bolna AI · Ashby</option></select>
  <small>{jobs.length} roles{feed&&board?' · '+new Date(feed.fetchedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</small>
  {board&&<button aria-label="Refresh employer listings" onClick={()=>{reset();load(null);fail(false);retry(version+1)}}><RotateCcw size={16}/></button>}</div>
  <div ref={stream} className="coachBody" aria-live="polite">

@@ -10,7 +10,7 @@ test('no exchange rate assumptions',()=>assert.match(synthesis([jobs[0],{...jobs
 import {checkedDraft,promptFor} from './src/retrieval.mjs'
 test('only grounded skill drafts pass',()=>{
  const q='Skills for the first one',pay=()=>'$100'
- assert.match(promptFor(jobs,q,pay),/required skills are Java, SQL/)
+ assert.match(promptFor(jobs,q,pay),/listed skills are Java, SQL/)
  for(const bad of ['[1]','','Java','Java, SQL and Scala'])assert.match(checkedDraft(jobs,q,pay,bad),/^From source/)
  assert.match(checkedDraft(jobs,q,pay,'Java, SQL'),/^Local AI/)
 })
@@ -41,4 +41,9 @@ test('rejects salary swaps and invented text',()=>{
  const pay=j=>String(j.salaryMax)
  assert.doesNotMatch(checkedDraft(jobs,'salary',pay,'20'),/^Local AI/)
  assert.doesNotMatch(checkedDraft([complete],'benefits',pay,'Flexible hours plus bonus'),/^Local AI/)
+})
+test('location in prose does not override posting location',()=>{
+ const other={...complete,location:'London',description:'Coordinates with India and uses SQL'}
+ assert.deepEqual(retrieve([other],'SQL jobs in India'),[])
+ assert.equal(retrieve([other],'SQL jobs in London').length,1)
 })

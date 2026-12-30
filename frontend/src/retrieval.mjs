@@ -1,5 +1,5 @@
 const words = s => String(s).toLowerCase().replace(/on[- ]site/g,'onsite').replace(/full[- ]time/g,'fulltime').replace(/part[- ]time/g,'parttime').match(/[a-z0-9]+[+#]*/g)||[]
-const aliases = {rupees:'inr',dollars:'usd',interns:'internship',internships:'internship',intern:'internship',wfh:'remote',js:'javascript',ts:'typescript',developers:'developer',engineers:'engineer',bangalore:'bengaluru'}
+const aliases = {engineering:'engineer',rupees:'inr',dollars:'usd',interns:'internship',internships:'internship',intern:'internship',wfh:'remote',js:'javascript',ts:'typescript',developers:'developer',engineers:'engineer',bangalore:'bengaluru'}
 const tokens = s => words(s).map(w=>aliases[w]||w)
 const stop = new Set(words('provide provides include includes mention mentions use uses contain contains describe explain details description qualifications qualification benefits benefit perks perk duties tasks responsibilities requirements requirement role tell will day typical day that match matches recommend suggest there looking want from has requires does do apply should could would offer offers offering much know get me tell ones also needed opportunity position which what where who how are is am i my me do does the a an can you we for of and or to at in with as by have need require required list show find tell give about available hiring all jobs job roles role positions openings open opportunities work only any please best top paying pay paid highest salary salaries compensation more earn pays most money compare these those them their it its this that one ones first second third skills skill learn should experience years level entry beginner freshers fresher new graduate no zero minimum companies company location locations mode'))
 export function demand(jobs){
@@ -14,13 +14,15 @@ export function retrieve(jobs, question, previous=[]){
  const order=['first','second','third'].findIndex(w=>q.includes(w))
  const follow=order>=0||has('these','those','them','their','it','its','this')||/^(that |what about|and |how about)/i.test(question)
  const base=jobs.filter(j=>active(j)&&(!follow|| (order>=0?previous[order]===j.id:previous.includes(j.id))))
+ const places=['india','bengaluru','hyderabad','chennai','delhi','mumbai','pune','london','singapore','gurugram','noida']
+ const place=places.filter(p=>q.includes(p))
  const filters=['remote','onsite','hybrid','internship','contract','parttime','fulltime','freelance'].filter(w=>q.includes(w))
  const entry=has('entry','freshers','fresher','beginner','graduate')||/\b(no|zero|0) experience\b/i.test(question)
  const terms=[...new Set(q.filter(w=>!stop.has(w)&&!filters.includes(w)&&!(entry&&w==='0')))]
  const salary=has('salary','salaries','pay','pays','earn','compensation','paying','paid','highest','money')
  const skills=has('skills','skill','learn')
  if(!terms.length&&!filters.length&&!entry&&!salary&&!skills&&!follow&&intent(question)==='description'&&!has('description','jobs','roles','openings','compare','companies','locations'))return []
- const docs=base.filter(j=>filters.every(w=>tokens(j.remoteType+' '+j.employmentType.replaceAll('_','')).includes(w))&&(!entry||j.minExperienceYears===0))
+ const docs=base.filter(j=>place.every(p=>tokens(j.location).includes(p))&&filters.every(w=>tokens(j.remoteType+' '+j.employmentType.replaceAll('_','')).includes(w))&&(!entry||j.minExperienceYears===0))
   .map(j=>({j,t:tokens([j.title,j.title,j.company.name,j.location,j.salaryCurrency,...j.requiredSkills,...fields.map(k=>j[k])].join(' '))}))
  const avg=docs.reduce((n,d)=>n+d.t.length,0)/docs.length||1
  // BM25 with explicit constraints, so an unrelated listing cannot fill a missing skill.
@@ -33,6 +35,7 @@ export function retrieve(jobs, question, previous=[]){
   return sum+weights[i]*2.2*f/(f+1.2*(.25+.75*t.length/avg))
  },0)})).sort((a,b)=>b.score-a.score).map(d=>d.j)
  if(salary){
+  if(ranked.some(j=>j.externalUrl))return ranked.sort((a,b)=>Number(!!b.compensation)-Number(!!a.compensation))
   const paid=ranked.filter(j=>j.salaryMax!=null)
   if(paid.length&&new Set(paid.map(j=>j.salaryCurrency)).size===1)return paid.sort((a,b)=>b.salaryMax-a.salaryMax)
  }
@@ -40,6 +43,7 @@ export function retrieve(jobs, question, previous=[]){
 }
 
 export function synthesis(rows,question){
+ if(!rows.length&&intent(question)!=='description')return 'I couldn’t verify those details. Open the original posting for more information.'
  if(!rows.length)return 'I couldn’t verify a match. Try a listed skill, city or work mode, or ask for “all jobs” without filters.'
  const q=tokens(question), has=(...keys)=>keys.some(k=>q.includes(k))
  const top=rows[0], name=top.title+' [1]'
@@ -49,7 +53,7 @@ export function synthesis(rows,question){
   return topSkills.length?'Skills across the matches by number of listings — '+topSkills.map(([s,n])=>s+' ('+n+')').join(', ')+'.':'These listings don’t specify skills.'
  }
  if(has('salary','salaries','pay','pays','paying','paid','highest','earn','compensation','money')){
-  if(top.compensation)return name+' · '+top.compensation+'. Check the employer listing for location and eligibility.'
+  if(top.externalUrl)return top.compensation?name+' · '+top.compensation+'. Employer ranges may cover different regions and are shown without ranking.':'No structured salary data for these roles. Check the employer pages for details.'
   if(!rows.some(j=>j.salaryMax!=null))return 'No upper salary was disclosed. Check the individual listings below.'
   if(new Set(rows.map(j=>j.salaryCurrency)).size>1){
    const best=new Map()
@@ -68,8 +72,8 @@ export function promptFor(rows,q,pay){
  const context=rows.slice(0,3).map(j=>{
   if(intent(q)!=='description')return j.title+' '+evidence(j,q)
   const lead=j.company.name+' is hiring a '+j.title+'. '
-  if(skill)return lead+'The required skills are '+(j.requiredSkills.join(', ')||'unspecified')+'.'
-  if(salary)return lead+'The annual salary is '+pay(j)+'.'
+  if(skill)return lead+'The listed skills are '+(j.requiredSkills.join(', ')||'unspecified')+'.'
+  if(salary)return lead+'The salary is '+(j.compensation||pay(j))+'.'
   return lead+'Work mode is '+j.remoteType+' in '+(j.location||'an unspecified location')+'. Skills include '+j.requiredSkills.join(', ')+'.'
  }).map(s=>s.slice(0,330)).join(' ')
  const question=skill?'What skills are required for '+rows[0].title+'?':salary?'What are the listed annual salaries?':q
@@ -87,6 +91,7 @@ export function checkedDraft(rows,q,pay,answer){
    : salary ? rows.length===1&&clean===(first.compensation||pay(first))
    : clean===first.title||clean.length>=25&&evidence(first,q).includes(clean)
  if(exact)return 'Local AI draft · Source [1] — '+clean
+ if(salary)return synthesis(rows,q)
  if(intent(q)!=='description')return 'From source [1] — '+evidence(first,q)
  if(skills&&first.requiredSkills.length)return 'From source [1] — '+first.title+' lists '+first.requiredSkills.join(', ')+'.'
  return 'From the listings — '+rows.slice(0,3).map((j,i)=>j.title+' ['+(i+1)+'] · '+(salary?j.compensation||pay(j):j.company.name+' · '+j.remoteType)).join(' / ')
