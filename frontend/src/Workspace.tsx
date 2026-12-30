@@ -55,7 +55,7 @@ export function Compare({jobs,toggle,pay,label,open}){
  if(!jobs.length)return null
  const features=[
   ['Company',j=>j.company.name],['Location',j=>j.location||'Flexible'],['Mode',j=>label(j.remoteType)],
-  ['Type',j=>label(j.employmentType)],['Minimum experience',j=>(j.minExperienceYears||0)+' yrs'],
+  ['Type',j=>label(j.employmentType)],['Minimum experience',j=>j.minExperienceYears==null?'Unspecified':j.minExperienceYears+' yrs'],
   ['Annual pay',pay],['Skills',j=>j.requiredSkills.join(', ')||'Unspecified']
  ] as const
  return <section className="compare panel">
