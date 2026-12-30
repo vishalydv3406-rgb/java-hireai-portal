@@ -1,6 +1,6 @@
 # HireAI
 
-[Open the portal](https://hireai-portal-emc0.onrender.com) · [Health check](https://hireai-portal-emc0.onrender.com/actuator/health)
+[Open the portal](https://java-hireai-portal.vercel.app) · [Render fallback](https://hireai-portal-emc0.onrender.com) · [Health check](https://hireai-portal-emc0.onrender.com/actuator/health)
 
 HireAI connects a React and TypeScript job board to a Spring Boot API and PostgreSQL. Render also serves a fallback copy of the UI. The free web service may take a few minutes to wake up.
 

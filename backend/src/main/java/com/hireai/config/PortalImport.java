@@ -81,7 +81,14 @@ public class PortalImport {
             for(int i=1;i<=md.getColumnCount();i++)cols.add("\""+md.getColumnName(i)+"\"");
         }
         String updates=cols.stream().map(c->c+"=EXCLUDED."+c).collect(Collectors.joining(","));
-        String pk=switch(table){case "bookmarks"->"user_id,job_id";case "resume_files"->"storage_key";default->"id";};
+        // V4 generates independent UUIDs for the same skill associations on each database.
+        String pk=switch(table){
+            case "candidate_skills" -> "candidate_id,skill_id";
+            case "job_skills" -> "job_id,skill_id";
+            case "bookmarks" -> "user_id,job_id";
+            case "resume_files" -> "storage_key";
+            default -> "id";
+        };
         out.execute("INSERT INTO "+table+" SELECT * FROM incoming WHERE true ON CONFLICT ("+pk+") DO UPDATE SET "+updates);
         try(var rs=out.executeQuery("SELECT count(*) FROM "+table)) {
             rs.next();
