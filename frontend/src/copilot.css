@@ -30,3 +30,10 @@
 .rankBtn{margin-top:16px}
 .coachBody{min-height:0}
 @media(max-height:580px){.coach[open]{overflow:auto}.coachBody{min-height:230px}}
+.allBoards{width:100%;padding:14px 17px;background:linear-gradient(110deg,#342184,#672bc3 68%,#923688);color:white;justify-content:space-between;text-align:left;margin:0 0 16px}
+.coach .allBoards small{color:#eee7ff;margin:2px 0 0}
+.coach .allBoards:hover{color:white;background:#492499}
+.feedList{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.feedList span{background:var(--soft);color:var(--violet);padding:7px 10px;border-radius:18px;font-weight:700;font-size:12px}
+.aiBrief{background:var(--paper);border-left:4px solid var(--violet);padding:10px 16px;border-radius:12px;margin-top:12px;font-size:14px}
+.aiBrief p{margin:6px 0 15px}

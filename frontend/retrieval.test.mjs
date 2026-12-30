@@ -7,13 +7,6 @@ for(const [q,ids] of [['remote Java jobs',[1]],['Bangalore full-time freshers',[
  test(q,()=>assert.deepEqual(retrieve(jobs,q,[1,2]).map(j=>j.id),ids))
 test('demand counts published roles',()=>assert.deepEqual(demand(jobs),[['SQL',2],['Java',1]]))
 test('no exchange rate assumptions',()=>assert.match(synthesis([jobs[0],{...jobs[1],salaryCurrency:'USD'}],'pay'),/different currencies/))
-import {checkedDraft,promptFor} from './src/retrieval.mjs'
-test('only grounded skill drafts pass',()=>{
- const q='Skills for the first one',pay=()=>'$100'
- assert.match(promptFor(jobs,q,pay),/listed skills are Java, SQL/)
- for(const bad of ['[1]','','Java','Java, SQL and Scala'])assert.match(checkedDraft(jobs,q,pay,bad),/^From source/)
- assert.match(checkedDraft(jobs,q,pay,'Java, SQL'),/^Local AI/)
-})
 test('currency groups and natural phrasing',()=>{
  const pair=[jobs[0],{...jobs[1],salaryCurrency:'USD'}]
  assert.match(synthesis(pair,'pay'),/INR 5 .*USD 20/)
@@ -37,13 +30,50 @@ test('personal matching uses whole skills and excludes hidden roles',()=>{
  assert.equal(hits[0].coverage,50)
  assert.deepEqual(hits[0].missing,['SQL'])
 })
-test('rejects salary swaps and invented text',()=>{
- const pay=j=>String(j.salaryMax)
- assert.doesNotMatch(checkedDraft(jobs,'salary',pay,'20'),/^Local AI/)
- assert.doesNotMatch(checkedDraft([complete],'benefits',pay,'Flexible hours plus bonus'),/^Local AI/)
-})
 test('location in prose does not override posting location',()=>{
  const other={...complete,location:'London',description:'Coordinates with India and uses SQL'}
  assert.deepEqual(retrieve([other],'SQL jobs in India'),[])
  assert.equal(retrieve([other],'SQL jobs in London').length,1)
+})
+import {loadBoards} from './src/boards.mjs'
+import {brief} from './src/retrieval.mjs'
+import {classify} from './src/passages.mjs'
+test('aggregate deduplicates, preserves successful boards and reports failures',async()=>{
+ const result=await loadBoards('all',async path=>{
+  if(path.endsWith('ema')) throw Error('offline')
+  const job={...complete,externalUrl:'https://jobs.ashbyhq.com/'+path}
+  return {jobs:[job,job]}
+ })
+ assert.equal(result.jobs.length,2)
+ assert.deepEqual(result.failed,['Ema'])
+ assert.equal(retrieve(result.jobs,'Java jobs').length,2)
+ assert.equal(retrieve(result.jobs,'Notion jobs')[0].company.name,'Notion')
+ assert.equal(retrieve(result.jobs,'Notion jobs').length,1)
+ assert.equal(retrieve(result.jobs,'compare Notion and Bolna AI').length,2)
+})
+test('source-specific queries avoid contacting other boards',async()=>{
+ let calls=0
+ await loadBoards('ema',async p=>{calls++;assert.equal(p,'jobs/board/ema');return {jobs:[]}})
+ assert.equal(calls,1)
+})
+test('embedded model retrieves benefits inside free-form descriptions',()=>{
+ const j={...jobs[0],description:'You will build APIs and maintain services. We offer family health insurance and paid vacation.'}
+ assert.equal(classify('We offer family health insurance and paid vacation.').topic,'benefits')
+ assert.match(evidence(j,'what benefits are offered?'),/health insurance/)
+ assert.equal(retrieve([j],'benefits').length,1)
+ assert.equal(evidence(j,'qualifications'),'')
+})
+test('brief keeps excerpts with the correct source and does not invent details',()=>{
+ const rows=[complete,{...jobs[1],title:'Other',description:'Our company is hiring a developer.'}]
+ const notes=brief(rows,'all jobs')
+ assert.match(notes[0].lines.join(' '),/Maintain payments/)
+ assert.doesNotMatch(notes[1].lines.join(' '),/payments/)
+ for(const [i,note] of notes.entries())for(const line of note.lines){
+  const [key,part]=line.split(' · ')
+  assert.ok(rows[i][key].includes(part))
+ }
+})
+test('India includes local city-only postings',()=>{
+ assert.deepEqual(retrieve(jobs,'jobs in India').map(j=>j.id),[1,2])
+ assert.deepEqual(retrieve(jobs,'jobs in Chennai'),[])
 })

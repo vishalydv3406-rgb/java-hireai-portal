@@ -1,34 +1,23 @@
+import {boards,loadBoards} from './boards.mjs'
 import {api} from './services/api'
 import {useState,useRef,useEffect} from 'react'
 import {Sparkles,ArrowUpRight,ArrowUp,X,RotateCcw,ChartNoAxesColumn} from 'lucide-react'
-import {retrieve,demand,synthesis,promptFor,checkedDraft,evidence,active,detect,matchSkills} from './retrieval.mjs'
+import {retrieve,demand,synthesis,brief,evidence,active,detect,matchSkills} from './retrieval.mjs'
 import './copilot.css'
 
-async function loadWriter(report:(s:string)=>void){
- const {env,pipeline}=await import('@huggingface/transformers')
- env.allowLocalModels=false
- return pipeline('text2text-generation','Xenova/flan-t5-small',{dtype:'q8',device:'wasm',progress_callback:(e:any)=>{
-  if(e.status==='progress'&&e.file?.endsWith('.onnx')&&e.total)report('Loading '+(e.file.includes('encoder')?'encoder':'decoder')+' · '+Math.floor(e.loaded*100/e.total)+'%')
- }})
-}
-let writer:ReturnType<typeof loadWriter>
-function Draft({rows,q,pay}){
- const [note,set]=useState(''),[busy,wait]=useState(false)
- async function write(){
-  wait(true)
-  try{
-   set("Preparing local model…");writer??=loadWriter(set)
-   const generate=await writer
-   set("Checking against the sources…")
-   const result:any=await generate(promptFor(rows,q,pay),{max_new_tokens:64,do_sample:false})
-   set(checkedDraft(rows,q,pay,result[0]?.generated_text))
-  }catch{
-   writer=undefined
-   set('Local model unavailable on this device. Your cited matches still work.')
-  }finally{wait(false)}
- }
- return <>{note&&<p>{note}</p>}<button className="chip" disabled={busy} onClick={write}><Sparkles size={15}/>{busy?'Loading or writing…':'Generate AI answer'}</button>
- <small>Optional Flan‑T5 download. Reused in this tab. Verify drafts against the sources.</small></>
+function Brief({rows,q}){
+ const top=rows.slice(0,3)
+ const shared=demand(top).filter(([,count])=>count===top.length).map(([skill])=>skill)
+ const [expanded,show]=useState(false)
+ return <>
+ <button className="chip" aria-expanded={expanded} onClick={()=>show(!expanded)}><Sparkles size={15}/>{expanded?'Hide brief':'Create job brief'}</button>
+ {expanded&&<div className="aiBrief">
+ <small>AI-selected excerpts · Original wording from the first {Math.min(3,rows.length)} {rows.length===1?'listing':'listings'}</small>
+ {top.length>1&&<p>{shared.length?'Shared keywords across these roles — '+shared.join(', '):'No skill keyword appears across all these roles.'}</p>}
+ {brief(rows,q).map(({label,lines})=><div key={label}><b>{label}</b>
+ {lines.length?lines.map(line=><p key={line}>{line}</p>):<p>No supporting passage found.</p>}</div>)}
+ </div>}
+ </>
 }
 
 function Personalize({resumes,skills,apply}){
@@ -62,7 +51,7 @@ function Results({turn,pay,visit}){
  const [limit,more]=useState(5)
  return <div><div className="question">{q}</div>
  <p>{personal?(rows.length?'Ranked by the share of listed skill names found in your selection. This measures keyword overlap only.':'No overlapping skills. Try editing your skills in the planner.'):synthesis(rows,q)}</p>
- {!!rows.length&&<>{!personal&&<Draft rows={rows} q={q} pay={pay}/>}<small>Sources · {rows.length} {rows.length===1?'match':'matches'} {!personal&&'· Draft uses up to three'}</small></>}
+ {!!rows.length&&<>{!personal&&<Brief rows={rows} q={q}/>}<small>Sources · {rows.length} {rows.length===1?'match':'matches'}</small></>}
  {rows.slice(0,limit).map((j,i)=><button className="evidence" key={j.id} onClick={()=>visit(j)}><b>[{i+1}] {j.title} <ArrowUpRight size={14}/></b>
  <small>{j.company.name} · {j.location} · {j.remoteType} {tag(j)}</small>
  {j.compensation||(!j.externalUrl?pay(j):'See employer page')} {j.minExperienceYears!=null?' · '+j.minExperienceYears+'+ years':''}
@@ -80,16 +69,18 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  useEffect(()=>{
   if(!board)return
   let valid=true
-  api('jobs/board/'+board).then(data=>{
-   if(valid)load({...data,jobs:data.jobs.map(j=>({...j,status:'PUBLISHED',company:{name:data.company}}))})
+  loadBoards(board,api).then(data=>{
+   if(valid){load(data);fail(!data.counts.length)}
   }).catch(()=>{if(valid)fail(true)})
   return ()=>{valid=false}
  },[board,version])
+ function source(next){reset();load(null);fail(false);choose(next)}
  const jobs=(board?feed?.jobs||[]:local).filter(active)
  const skills=demand(jobs)
  const previous=[...history].reverse().find(h=>h.rows.length)?.rows||[]
  function reset(){update([]);type('');check([]);view(false);personalize(false)}
  function ask(s){
+  if(!jobs.length)return
   const q=s.trim()
   if(!q)return
   const personal=/\b(my (?:résumé|resume|skills|matches)|match me|fit me|best fits?)\b/i.test(q)
@@ -103,7 +94,7 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
   ref.current.close();openJob(j.id)
  }
  const roadmap=jobs.filter(j=>j.requiredSkills.length).map(j=>({j,missing:j.requiredSkills.filter(s=>!known.includes(s))})).sort((a,b)=>a.missing.length-b.missing.length)
- const prompts=previous.length?['Skills for the first one','Benefits for the first one','All jobs']:board?['All jobs','Top skills','Remote jobs']:['Remote jobs','Highest paying jobs','Entry level roles','Top skills']
+ const prompts=previous.length?['Skills for the first one','Benefits for the first one','All jobs']:board?['All jobs','Top skills','Remote jobs','Jobs in India']:['Remote jobs','Highest paying jobs','Entry level roles','Top skills']
  return <>
  <button className="launchAI" onClick={()=>ref.current.showModal()}><Sparkles size={18}/> Ask HireAI</button>
  <dialog className="coach" ref={ref} aria-label="HireAI assistant" onClose={()=>{if(privateMode||plan||known.length||history.some(h=>h.personal))reset()}}>
@@ -111,12 +102,15 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  <button aria-label="Reset conversation" onClick={reset}><RotateCcw size={17}/></button>
  <button aria-label="Close assistant" onClick={()=>ref.current.close()}><X size={20}/></button></div>
  <div className="row coachTabs"><button aria-pressed={!plan} onClick={()=>view(false)}>Job chat</button><button aria-pressed={plan} onClick={()=>view(true)}><ChartNoAxesColumn size={17}/>Résumé & skills</button></div>
- <div className="boardChoice row"><select aria-label="Listing source" value={board} onChange={e=>{reset();load(null);fail(false);choose(e.target.value)}}>
- <option value="">HireAI portal</option><option value="notion">Notion · Ashby</option><option value="ema">Ema · Ashby</option><option value="bolna">Bolna AI · Ashby</option></select>
- <small>{jobs.length} roles{feed&&board?' · '+new Date(feed.fetchedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</small>
+ <div className="boardChoice row"><select aria-label="Listing source" value={board} onChange={e=>source(e.target.value)}>
+ <option value="">HireAI portal</option><option value="all">All employers</option>{Object.entries(boards).map(([key,name])=><option key={key} value={key}>{name} · Ashby</option>)}</select>
+ <small>{jobs.length} roles{feed?.fetchedAt&&board?' · '+new Date(feed.fetchedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</small>
  {board&&<button aria-label="Refresh employer listings" onClick={()=>{reset();load(null);fail(false);retry(version+1)}}><RotateCcw size={16}/></button>}</div>
  <div ref={stream} className="coachBody" aria-live="polite">
- {!jobs.length?<p>{error?'Employer feed unavailable. Retry or choose another source.':board&&!feed?'Loading employer listings…':'No openings loaded. Select another listing source above.'}</p>:plan?<>
+ {board!=='all'&&!plan&&!history.length&&<button className="allBoards" onClick={()=>source('all')}><span>Search all employers<small>Notion · Ema · Bolna AI</small></span><ArrowUpRight size={18}/></button>}
+ {feed&&board==='all'&&<div className="feedList">{feed.counts.map(label=><span key={label}>{label}</span>)}</div>}
+ {!!feed?.failed.length&&<p>Unavailable — {feed.failed.join(', ')}. Refresh to retry.</p>}
+ {!jobs.length?<p>{error?'Employer feed unavailable. Retry or choose another source.':board&&!feed?'Loading listings from '+(board==='all'?'three employers':boards[board])+'… The first request may take a minute.':'No openings loaded. Select another listing source above.'}</p>:plan?<>
  <h2>Find your closest roles</h2>
  {!privateMode?<Personalize resumes={resumes} skills={skills.map(([s])=>s)} apply={found=>{check(found);personalize(true);update([])}}/>:<button className="soft" onClick={()=>{reset();view(true)}}>Clear résumé match</button>}
  <p>Review selected skills. Numbers count listings that mention each keyword.</p>
@@ -128,7 +122,7 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  <progress value={j.requiredSkills.length-missing.length} max={j.requiredSkills.length}/>{missing.length?'To learn — '+missing.join(', '):'All listed skills covered'}</button>)}
  </>:<>
  {!history.length&&<><h2>Search beyond the job title</h2><p>Ask about skills, duties or benefits. Try “{board?'Engineering jobs':'Java jobs'}”.</p>
- <small>{board?'Employer listings refresh on request after 15 minutes. Verify details on the employer site.':'Switch sources above to explore employer listings.'} Search runs in this tab without a model download.</small>
+ <small>{board?'Employer listings refresh on request after 15 minutes. Verify details on the employer site.':'Switch sources above to explore employer listings.'} AI briefs use a built-in model to select supporting passages.</small>
  <button className="soft rankBtn" onClick={()=>view(true)}>Match my résumé ↗</button></>}
  {history.map(turn=><Results key={turn.id} turn={turn} pay={pay} visit={visit}/>)}
  </>}

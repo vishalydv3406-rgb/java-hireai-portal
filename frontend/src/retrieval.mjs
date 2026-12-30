@@ -1,7 +1,8 @@
+import {excerpt} from './passages.mjs'
 const words = s => String(s).toLowerCase().replace(/on[- ]site/g,'onsite').replace(/full[- ]time/g,'fulltime').replace(/part[- ]time/g,'parttime').match(/[a-z0-9]+[+#]*/g)||[]
 const aliases = {engineering:'engineer',rupees:'inr',dollars:'usd',interns:'internship',internships:'internship',intern:'internship',wfh:'remote',js:'javascript',ts:'typescript',developers:'developer',engineers:'engineer',bangalore:'bengaluru'}
 const tokens = s => words(s).map(w=>aliases[w]||w)
-const stop = new Set(words('provide provides include includes mention mentions use uses contain contains describe explain details description qualifications qualification benefits benefit perks perk duties tasks responsibilities requirements requirement role tell will day typical day that match matches recommend suggest there looking want from has requires does do apply should could would offer offers offering much know get me tell ones also needed opportunity position which what where who how are is am i my me do does the a an can you we for of and or to at in with as by have need require required list show find tell give about available hiring all jobs job roles role positions openings open opportunities work only any please best top paying pay paid highest salary salaries compensation more earn pays most money compare these those them their it its this that one ones first second third skills skill learn should experience years level entry beginner freshers fresher new graduate no zero minimum companies company location locations mode'))
+const stop = new Set(words('offered give across boards employers employer both between versus vs provide provides include includes mention mentions use uses contain contains describe explain details description qualifications qualification benefits benefit perks perk duties tasks responsibilities requirements requirement role tell will day typical day that match matches recommend suggest there looking want from has requires does do apply should could would offer offers offering much know get me tell ones also needed opportunity position which what where who how are is am i my me do does the a an can you we for of and or to at in with as by have need require required list show find tell give about available hiring all jobs job roles role positions openings open opportunities work only any please best top paying pay paid highest salary salaries compensation more earn pays most money compare these those them their it its this that one ones first second third skills skill learn should experience years level entry beginner freshers fresher new graduate no zero minimum companies company location locations mode'))
 export function demand(jobs){
  const counts=new Map()
  for(const j of jobs) if(active(j))
@@ -13,16 +14,17 @@ export function retrieve(jobs, question, previous=[]){
  const q=tokens(question), has=(...keys)=>keys.some(k=>q.includes(k))
  const order=['first','second','third'].findIndex(w=>q.includes(w))
  const follow=order>=0||has('these','those','them','their','it','its','this')||/^(that |what about|and |how about)/i.test(question)
- const base=jobs.filter(j=>active(j)&&(!follow|| (order>=0?previous[order]===j.id:previous.includes(j.id))))
+ const named=new Set(jobs.filter(j=>j.externalUrl&&tokens(j.company.name).every(w=>q.includes(w))).map(j=>j.company.name))
+ const base=jobs.filter(j=>active(j)&&(!named.size||named.has(j.company.name))&&(!follow|| (order>=0?previous[order]===j.id:previous.includes(j.id))))
  const places=['india','bengaluru','hyderabad','chennai','delhi','mumbai','pune','london','singapore','gurugram','noida']
  const place=places.filter(p=>q.includes(p))
  const filters=['remote','onsite','hybrid','internship','contract','parttime','fulltime','freelance'].filter(w=>q.includes(w))
  const entry=has('entry','freshers','fresher','beginner','graduate')||/\b(no|zero|0) experience\b/i.test(question)
- const terms=[...new Set(q.filter(w=>!stop.has(w)&&!filters.includes(w)&&!(entry&&w==='0')))]
+ const terms=[...new Set(q.filter(w=>!stop.has(w)&&!place.includes(w)&&!filters.includes(w)&&![...named].some(n=>tokens(n).includes(w))&&!(entry&&w==='0')))]
  const salary=has('salary','salaries','pay','pays','earn','compensation','paying','paid','highest','money')
  const skills=has('skills','skill','learn')
- if(!terms.length&&!filters.length&&!entry&&!salary&&!skills&&!follow&&intent(question)==='description'&&!has('description','jobs','roles','openings','compare','companies','locations'))return []
- const docs=base.filter(j=>place.every(p=>tokens(j.location).includes(p))&&filters.every(w=>tokens(j.remoteType+' '+j.employmentType.replaceAll('_','')).includes(w))&&(!entry||j.minExperienceYears===0))
+ if(!place.length&&!named.size&&!terms.length&&!filters.length&&!entry&&!salary&&!skills&&!follow&&intent(question)==='description'&&!has('description','jobs','roles','openings','compare','companies','locations'))return []
+ const docs=base.filter(j=>place.every(p=>tokens(j.location).includes(p)||p==='india'&&tokens(j.location).some(t=>['bengaluru','hyderabad','chennai','delhi','mumbai','pune','gurugram','noida'].includes(t)))&&filters.every(w=>tokens(j.remoteType+' '+j.employmentType.replaceAll('_','')).includes(w))&&(!entry||j.minExperienceYears===0))
   .map(j=>({j,t:tokens([j.title,j.title,j.company.name,j.location,j.salaryCurrency,...j.requiredSkills,...fields.map(k=>j[k])].join(' '))}))
  const avg=docs.reduce((n,d)=>n+d.t.length,0)/docs.length||1
  // BM25 with explicit constraints, so an unrelated listing cannot fill a missing skill.
@@ -48,6 +50,11 @@ export function synthesis(rows,question){
  const q=tokens(question), has=(...keys)=>keys.some(k=>q.includes(k))
  const top=rows[0], name=top.title+' [1]'
  if(intent(question)!=='description'||has('description','describe'))return name+' · '+evidence(top,question)
+ if(has('compare')&&rows.length>1){
+  const counts=new Map()
+  for(const j of rows)counts.set(j.company.name,(counts.get(j.company.name)||0)+1)
+  if(counts.size>1)return 'Matching roles by employer — '+[...counts].map(([c,n])=>c+' ('+n+')').join(', ')+'.'
+ }
  if(has('skills','skill','learn')){
   const topSkills=demand(rows).slice(0,4)
   return topSkills.length?'Skills across the matches by number of listings — '+topSkills.map(([s,n])=>s+' ('+n+')').join(', ')+'.':'These listings don’t specify skills.'
@@ -65,38 +72,6 @@ export function synthesis(rows,question){
  return rows.length===1?'I found one match — '+name+' at '+top.company.name+'.':'I found '+rows.length+' matches. '+name+' is '+top.remoteType.toLowerCase()+' at '+top.company.name+'.'
 }
 
-// Give the small local model short, field-specific passages rather than a table.
-export function promptFor(rows,q,pay){
- const skill=/\b(skills?|learn)\b/i.test(q)
- const salary=/\b(pay\w*|salar\w*|compensation|earn)\b/i.test(q)
- const context=rows.slice(0,3).map(j=>{
-  if(intent(q)!=='description')return j.title+' '+evidence(j,q)
-  const lead=j.company.name+' is hiring a '+j.title+'. '
-  if(skill)return lead+'The listed skills are '+(j.requiredSkills.join(', ')||'unspecified')+'.'
-  if(salary)return lead+'The salary is '+(j.compensation||pay(j))+'.'
-  return lead+'Work mode is '+j.remoteType+' in '+(j.location||'an unspecified location')+'. Skills include '+j.requiredSkills.join(', ')+'.'
- }).map(s=>s.slice(0,330)).join(' ')
- const question=skill?'What skills are required for '+rows[0].title+'?':salary?'What are the listed annual salaries?':q
- return 'Read the following passage and answer the question.\n'+context+'\nQuestion: '+question+'\nAnswer:'
-}
-
-export function checkedDraft(rows,q,pay,answer){
- const skills=/\b(skills?|learn)\b/i.test(q)
- const salary=/\b(pay\w*|salar\w*|compensation|earn)\b/i.test(q)
- const first=rows[0]
- const clean=answer?.trim()||''
- // Only accept an exact field or contiguous source excerpt. A lexical
- // allowlist alone can attach one company's salary to a different job.
- const exact=skills ? first.requiredSkills.length>0&&clean===first.requiredSkills.join(', ')
-   : salary ? rows.length===1&&clean===(first.compensation||pay(first))
-   : clean===first.title||clean.length>=25&&evidence(first,q).includes(clean)
- if(exact)return 'Local AI draft · Source [1] — '+clean
- if(salary)return synthesis(rows,q)
- if(intent(q)!=='description')return 'From source [1] — '+evidence(first,q)
- if(skills&&first.requiredSkills.length)return 'From source [1] — '+first.title+' lists '+first.requiredSkills.join(', ')+'.'
- return 'From the listings — '+rows.slice(0,3).map((j,i)=>j.title+' ['+(i+1)+'] · '+(salary?j.compensation||pay(j):j.company.name+' · '+j.remoteType)).join(' / ')
-}
-
 const fields=['requirements','responsibilities','benefits','description']
 function intent(question){
  if(/\b(benefits?|perks?|insurance)\b/i.test(question))return 'benefits'
@@ -106,20 +81,17 @@ function intent(question){
 }
 export const active=j=>j.status==='PUBLISHED'&&(!j.closesAt||Date.parse(j.closesAt)>Date.now())
 export function evidence(j,question){
- const key=intent(question)
- const terms=tokens(question).filter(t=>!stop.has(t))
- const parts=[]
- for(const k of [key,...fields.filter(f=>f!==key)]){
-  if(!j[k])continue
-  const lines=j[k].split(/\n+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean)
-  lines.forEach((s,i)=>{
-   const t=new Set(tokens(s))
-   const score=terms.filter(w=>t.has(w)).length+(key!=='description'&&k===key?5:0)
-   if(score||key==='description')parts.push({score,k,s:s.length<55&&lines[i+1]?s+' '+lines[i+1]:s})
-  })
- }
- const hit=parts.sort((a,b)=>b.score-a.score)[0]
- return hit?hit.k+' · '+hit.s.slice(0,255)+(hit.s.length>255?'…':''):''
+ return excerpt(j,intent(question),tokens(question).filter(t=>!stop.has(t)),tokens)
+}
+
+export function brief(rows,q){
+ const category=intent(q)
+ return rows.slice(0,3).map((j,i)=>{
+  const take=topic=>excerpt(j,topic,[],tokens)
+  const evidenceText=category==='description'?(take('responsibilities')||evidence(j,q)):evidence(j,q)
+  const other=category==='requirements'?take('benefits'):take('requirements')
+  return {label:j.company.name+' · '+j.title+' ['+(i+1)+']',lines:[...new Set([evidenceText,other].filter(Boolean))]}
+ })
 }
 
 export function detect(text,vocabulary){
