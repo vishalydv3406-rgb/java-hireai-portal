@@ -1,6 +1,6 @@
-import {boards,loadBoards} from './boards.mjs'
+import {boards,loadBoards,publicBoard,clearBoards} from './boards.mjs'
 import {api} from './services/api'
-import {useState,useRef,useEffect} from 'react'
+import {useState,useRef,useEffect,useMemo} from 'react'
 import {Sparkles,ArrowUpRight,ArrowUp,X,RotateCcw,ChartNoAxesColumn} from 'lucide-react'
 import {retrieve,demand,synthesis,brief,evidence,active,detect,matchSkills} from './retrieval.mjs'
 import './copilot.css'
@@ -69,14 +69,14 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  useEffect(()=>{
   if(!board)return
   let valid=true
-  loadBoards(board,api).then(data=>{
+  loadBoards(board,publicBoard,data=>{if(valid)load(data)}).then(data=>{
    if(valid){load(data);fail(!data.counts.length)}
   }).catch(()=>{if(valid)fail(true)})
   return ()=>{valid=false}
  },[board,version])
  function source(next){reset();load(null);fail(false);choose(next)}
- const jobs=(board?feed?.jobs||[]:local).filter(active)
- const skills=demand(jobs)
+ const jobs=useMemo(()=>(board?feed?.jobs||[]:local).filter(active),[board,feed,local])
+ const skills=useMemo(()=>demand(jobs),[jobs])
  const previous=[...history].reverse().find(h=>h.rows.length)?.rows||[]
  function reset(){update([]);type('');check([]);view(false);personalize(false)}
  function ask(s){
@@ -93,7 +93,7 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
   if(j.externalUrl){window.open(j.externalUrl,'_blank','noopener,noreferrer');return}
   ref.current.close();openJob(j.id)
  }
- const roadmap=jobs.filter(j=>j.requiredSkills.length).map(j=>({j,missing:j.requiredSkills.filter(s=>!known.includes(s))})).sort((a,b)=>a.missing.length-b.missing.length)
+ const roadmap=useMemo(()=>jobs.filter(j=>j.requiredSkills.length).map(j=>({j,missing:j.requiredSkills.filter(s=>!known.includes(s))})).sort((a,b)=>a.missing.length-b.missing.length),[jobs,known])
  const prompts=previous.length?['Skills for the first one','Benefits for the first one','All jobs']:board?['All jobs','Top skills','Remote jobs','Jobs in India']:['Remote jobs','Highest paying jobs','Entry level roles','Top skills']
  return <>
  <button className="launchAI" onClick={()=>ref.current.showModal()}><Sparkles size={18}/> Ask HireAI</button>
@@ -104,13 +104,13 @@ export default function Copilot({jobs:local,openJob,pay,resumes}){
  <div className="row coachTabs"><button aria-pressed={!plan} onClick={()=>view(false)}>Job chat</button><button aria-pressed={plan} onClick={()=>view(true)}><ChartNoAxesColumn size={17}/>Résumé & skills</button></div>
  <div className="boardChoice row"><select aria-label="Listing source" value={board} onChange={e=>source(e.target.value)}>
  <option value="">HireAI portal</option><option value="all">All employers</option>{Object.entries(boards as Record<string,string>).map(([key,name])=><option key={key} value={key}>{name} · Ashby</option>)}</select>
- <small>{jobs.length} roles{feed?.fetchedAt&&board?' · '+new Date(feed.fetchedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</small>
- {board&&<button aria-label="Refresh employer listings" onClick={()=>{reset();load(null);fail(false);retry(version+1)}}><RotateCcw size={16}/></button>}</div>
+ <small>{jobs.length} roles{feed?.pending>0?" · Loading more…":""}{feed?.fetchedAt&&board?' · '+new Date(feed.fetchedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</small>
+ {board&&<button aria-label="Refresh employer listings" onClick={()=>{clearBoards();reset();load(null);fail(false);retry(version+1)}}><RotateCcw size={16}/></button>}</div>
  <div ref={stream} className="coachBody" aria-live="polite">
  {board!=='all'&&!plan&&!history.length&&<button className="allBoards" onClick={()=>source('all')}><span>Search all employers<small>Notion · Ema · Bolna AI</small></span><ArrowUpRight size={18}/></button>}
  {feed&&board==='all'&&<div className="feedList">{feed.counts.map(label=><span key={label}>{label}</span>)}</div>}
  {!!feed?.failed.length&&<p>Unavailable — {feed.failed.join(', ')}. Refresh to retry.</p>}
- {!jobs.length?<p>{error?'Employer feed unavailable. Retry or choose another source.':board&&!feed?'Loading listings from '+(board==='all'?'three employers':boards[board])+'… The first request may take a minute.':'No openings loaded. Select another listing source above.'}</p>:plan?<>
+ {!jobs.length?<p>{error?'Employer feed unavailable. Retry or choose another source.':board&&(!feed||feed.pending)?'Loading listings from '+(board==='all'?'three employers':boards[board])+'… The first request may take a minute.':'No openings loaded. Select another listing source above.'}</p>:plan?<>
  <h2>Find your closest roles</h2>
  {!privateMode?<Personalize resumes={resumes} skills={skills.map(([s])=>s)} apply={found=>{check(found);personalize(true);update([])}}/>:<button className="soft" onClick={()=>{reset();view(true)}}>Clear résumé match</button>}
  <p>Review selected skills. Numbers count listings that mention each keyword.</p>

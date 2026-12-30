@@ -1,4 +1,3 @@
-@import url('https://api.fontshare.com/v2/css?f[]=zodiak@400,500,700&f[]=switzer@400,500,600&display=swap');
 .tryDesk{font-weight:650;font-size:14px;padding:10px;color:var(--violet);text-decoration:none}
 .desk{--sheet:#faf9f6;--warm:#f2f0ed;--edge:#e5e3df;--tone:#4a5d51;--wash:#e8ede9;--sage:#73897b;--text:#222a29;--sub:#646c6b;--type:'Zodiak',Georgia,serif;--curve:5px;--rail:clamp(224px,19vw,288px);background:var(--sheet);color:var(--text);min-height:100dvh;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);font:15px 'Switzer','Plus Jakarta Sans Variable',sans-serif}
 .desk.career{--sheet:#f6f8ff;--warm:#e7edff;--edge:#dce3f4;--tone:#2852db;--wash:#e1eaff;--sage:#607dcc;--text:#142447;--sub:#55627e;--type:'Plus Jakarta Sans Variable',sans-serif;--curve:18px}

@@ -77,3 +77,50 @@ test('India includes local city-only postings',()=>{
  assert.deepEqual(retrieve(jobs,'jobs in India').map(j=>j.id),[1,2])
  assert.deepEqual(retrieve(jobs,'jobs in Chennai'),[])
 })
+
+import {publicBoard,clearBoards} from './src/boards.mjs'
+import handler from './api/openings.js'
+test('renders the fast board while two others are pending',async()=>{
+ let release
+ const gate=new Promise(resolve=>{release=resolve})
+ const progress=[]
+ const result=loadBoards('all',async path=>{
+  if(!path.endsWith('/ema'))await gate
+  return {jobs:[{externalUrl:path}]}
+ },snapshot=>progress.push(snapshot))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(progress[0].pending,2)
+ assert.equal(progress[0].jobs[0].company.name,'Ema')
+ release()
+ assert.equal((await result).jobs.length,3)
+})
+test('portal and chat share only anonymous public board requests',async t=>{
+ globalThis.location={hostname:'java-hireai-portal.vercel.app'}
+ t.after(()=>{delete globalThis.location;clearBoards()})
+ const calls=t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(url,'/api/openings?board=ema')
+  assert.equal(opts.credentials,'omit')
+  return Response.json({jobs:[],fetchedAt:new Date().toISOString()})
+ })
+ const get=()=>publicBoard('jobs/board/ema')
+ await Promise.all([get(),get()])
+ await get()
+ assert.equal(calls.mock.callCount(),1)
+ clearBoards()
+ await get()
+ assert.equal(calls.mock.callCount(),2)
+})
+test('only allowlisted, listed Ashby jobs reach the public cache',async t=>{
+ const job={title:'Java engineer',jobUrl:'https://jobs.ashbyhq.com/ema/demo',isListed:true}
+ const calls=t.mock.method(globalThis,'fetch',async()=>Response.json({jobs:[job,{...job,isListed:false},{...job,jobUrl:'https://example.org'}]}))
+ const res={status(code){this.code=code;return this},setHeader(k,v){this[k]=v},end(payload){this.payload=payload}}
+ await handler({method:'GET',query:{board:'other'}},res)
+ assert.equal(res.code,404)
+ assert.equal(calls.mock.callCount(),0)
+ await handler({method:'GET',query:{board:'ema'}},res)
+ assert.equal(res.code,200)
+ const list=JSON.parse(res.payload).jobs
+ assert.equal(list.length,1)
+ assert.deepEqual(list[0].requiredSkills,['Java'])
+ assert.match(res['Vercel-CDN-Cache-Control'],/s-maxage=600/)
+})

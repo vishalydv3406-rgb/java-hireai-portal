@@ -26,11 +26,14 @@ public class AiService {
             "Elasticsearch", "pgvector", "OpenAI", "Prompt Engineering", "Machine Learning"
     );
 
+    private static final Map<String, Pattern> SKILL_PATTERNS = COMMON_TECH_SKILLS.stream()
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(skill -> skill, skill ->
+                Pattern.compile("(?i)(?<![a-z0-9])"+Pattern.quote(skill)+"(?![a-z0-9])")));
+
     public static List<String> skills(String text) {
         String input = Objects.toString(text,"");
-        return COMMON_TECH_SKILLS.stream().filter(skill ->
-            Pattern.compile("(?i)(?<![a-z0-9])"+Pattern.quote(skill)+"(?![a-z0-9])")
-                .matcher(input).find()).toList();
+        return COMMON_TECH_SKILLS.stream()
+                .filter(skill -> SKILL_PATTERNS.get(skill).matcher(input).find()).toList();
     }
 
     public AiDtos.MatchResultResponse matchResumeToJob(String resumeText, String jobTitle, String jobDescription) {

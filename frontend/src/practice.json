@@ -1,0 +1,142 @@
+[
+  {
+    "id": "50000000-0000-0000-0000-000000000021",
+    "title": "Product Designer",
+    "company": {
+      "name": "Pixelbay"
+    },
+    "description": "Design mobile onboarding flows, prototype interactions and run usability tests with new users.",
+    "responsibilities": "",
+    "requirements": "Figma, HTML and CSS",
+    "location": "Bengaluru",
+    "remoteType": "HYBRID",
+    "employmentType": "FULL_TIME",
+    "minExperienceYears": 2,
+    "salaryMin": 1200000,
+    "salaryMax": 1800000,
+    "salaryCurrency": "INR",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "HTML",
+      "CSS",
+      "Figma"
+    ]
+  },
+  {
+    "id": "50000000-0000-0000-0000-000000000022",
+    "title": "Machine Learning Engineer",
+    "company": {
+      "name": "Northbeam"
+    },
+    "description": "Train and evaluate recommendation models for an online marketplace. Track drift and improve retrieval quality.",
+    "responsibilities": "",
+    "requirements": "Python, PyTorch and SQL",
+    "location": "Remote",
+    "remoteType": "REMOTE",
+    "employmentType": "FULL_TIME",
+    "minExperienceYears": 1,
+    "salaryMin": 1500000,
+    "salaryMax": 2250000,
+    "salaryCurrency": "INR",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "Python",
+      "SQL",
+      "PyTorch",
+      "Machine Learning"
+    ]
+  },
+  {
+    "id": "50000000-0000-0000-0000-000000000023",
+    "title": "Cloud Engineering Intern",
+    "company": {
+      "name": "Skygrid"
+    },
+    "description": "Automate deployments and build observability dashboards alongside a platform engineer.",
+    "responsibilities": "",
+    "requirements": "AWS, Docker and Linux",
+    "location": "Chennai",
+    "remoteType": "ONSITE",
+    "employmentType": "INTERNSHIP",
+    "minExperienceYears": 0,
+    "salaryMin": 360000,
+    "salaryMax": 540000,
+    "salaryCurrency": "INR",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "Docker",
+      "AWS",
+      "Linux"
+    ]
+  },
+  {
+    "id": "50000000-0000-0000-0000-000000000024",
+    "title": "Android Developer",
+    "company": {
+      "name": "Riverly"
+    },
+    "description": "Build an offline-first expense tracker with background sync. Test connectivity changes and slow devices.",
+    "responsibilities": "",
+    "requirements": "Kotlin, Git and REST API",
+    "location": "Pune",
+    "remoteType": "REMOTE",
+    "employmentType": "CONTRACT",
+    "minExperienceYears": 2,
+    "salaryMin": 1000000,
+    "salaryMax": 1500000,
+    "salaryCurrency": "INR",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "Kotlin",
+      "REST API",
+      "Git"
+    ]
+  },
+  {
+    "id": "50000000-0000-0000-0000-000000000002",
+    "title": "React Frontend Developer",
+    "company": {
+      "name": "TechCorp Inc."
+    },
+    "description": "Join our product team to build beautiful, performant UIs using React and TypeScript.",
+    "responsibilities": "Build React components and pages\\nIntegrate with REST APIs\\nWrite frontend tests\\nOptimize for performance and accessibility",
+    "requirements": "",
+    "location": "Remote",
+    "remoteType": "REMOTE",
+    "employmentType": "FULL_TIME",
+    "minExperienceYears": 2,
+    "salaryMin": 90000,
+    "salaryMax": 140000,
+    "salaryCurrency": "USD",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "React",
+      "TypeScript",
+      "REST API"
+    ]
+  },
+  {
+    "id": "50000000-0000-0000-0000-000000000001",
+    "title": "Senior Java Backend Engineer",
+    "company": {
+      "name": "TechCorp Inc."
+    },
+    "description": "We are looking for a Senior Java Backend Engineer to join our platform team. You will build and maintain high-throughput microservices using Spring Boot and deploy on AWS.",
+    "responsibilities": "Design and implement RESTful APIs\\nWrite unit and integration tests\\nParticipate in code reviews\\nCollaborate with frontend and DevOps teams",
+    "requirements": "",
+    "location": "San Francisco, CA",
+    "remoteType": "HYBRID",
+    "employmentType": "FULL_TIME",
+    "minExperienceYears": 4,
+    "salaryMin": 120000,
+    "salaryMax": 180000,
+    "salaryCurrency": "USD",
+    "status": "PUBLISHED",
+    "requiredSkills": [
+      "Java",
+      "Spring Boot",
+      "AWS",
+      "Microservices"
+    ]
+  }
+]

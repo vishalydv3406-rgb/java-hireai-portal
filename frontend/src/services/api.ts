@@ -5,7 +5,8 @@ export function login(data:any){
 }
 let refreshing: Promise<void>|undefined
 export async function api(path:string,method='GET',data?:any,binary=false):Promise<any>{
- let auth=session()
+ const publicList=method==='GET'&&path.startsWith('jobs?')
+ let auth=publicList?null:session()
  if(auth && auth.expires<Date.now()+15000 && !path.startsWith('auth/')){
    refreshing ??= api('auth/refresh','POST',{refreshToken:auth.refreshToken}).then(login)
      .catch(error=>{login(null);location.reload();throw error}).finally(()=>{refreshing=undefined})

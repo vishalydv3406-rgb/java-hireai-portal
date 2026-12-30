@@ -1,5 +1,6 @@
 import {Desk} from './Desk'
-import {loadBoards} from './boards.mjs'
+import practice from './practice.json'
+import {loadBoards,clearBoards,publicBoard} from './boards.mjs'
 import {Globe2,Briefcase,House,PanelsTopLeft,Building,RotateCw} from 'lucide-react'
 import Copilot from './Copilot'
 import {Pipeline,Calendar,Compare,Practice} from './Workspace'
@@ -8,7 +9,9 @@ import Semantic from "./Semantic"
 import {useState as state,useEffect,useRef} from 'react'
 import {Bell,Bookmark,Search,MapPin,ArrowUpRight,ArrowRight,Sun,Moon,SlidersHorizontal,Sparkles,BriefcaseBusiness,UserRound,FileText,X,Check,Send,Building2,Layers,Compass,Clock,Plus,Copy,LogOut,ChevronRight,LayoutGrid,Rows3} from 'lucide-react'
 import {api,login,session,all} from './services/api'
-import Sky from './Sky'
+import {memo} from 'react'
+import Illustration from './Sky'
+const Sky=memo(Illustration)
 const label=(s='')=>s.toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
 const options=(a:string[])=>a.map(x=><option key={x} value={x}>{label(x)}</option>)
 const modes=['REMOTE','HYBRID','ONSITE'],types=['FULL_TIME','INTERNSHIP','CONTRACT','PART_TIME','FREELANCE']
@@ -33,7 +36,7 @@ export default function App(){
  const [route,setRoute]=state(location.hash)
  const preview=!user&&['#recruiter-preview','#candidate-preview'].includes(route)
  const [page,go]=state(user||preview?'Dashboard':'Explore'),[pop,modal]=state(''),[dark,theme]=state(localStorage.theme==='dark')
- const [jobs,setJobs]=state<any[]>([]),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
+ const [jobs,setJobs]=state<any[]>(practice),[saved,save]=state([]),[resumes,files]=state([]),[apps,track]=state([]),[mine,posts]=state([]),[profile,profileSet]=state<any>({})
  const [compare,choose]=state<string[]>([])
  const [skills,preferences]=state('')
  function toggle(id:string){
@@ -54,9 +57,10 @@ export default function App(){
  const [stars,star]=state<string[]>(()=>{try{return user?JSON.parse(localStorage.getItem(localKey)||'[]'):[]}catch{return []}})
  const needsFeed=(page==='Explore'&&outside)||(page==='Saved'&&stars.length>0)
  useEffect(()=>{
-  if(!needsFeed||directory)return
+  if(!needsFeed||(directory&&!directory.pending))return
   let valid=true
-  loadBoards('all',api).then(data=>{if(valid)receive(data)})
+  const accept=data=>{if(valid)receive(data)}
+  loadBoards('all',publicBoard,accept).then(accept)
   return ()=>{valid=false}
  },[needsFeed,sync])
  const employerJobs=directory?.jobs||[]
@@ -107,22 +111,52 @@ export default function App(){
   setBusy(true)
   try{await fn()}catch(e){toast(e.message)}finally{setBusy(false)}
  }
+ useEffect(()=>{
+  if(!(user||preview)||document.getElementById('deskFonts'))return
+  const link=document.createElement('link')
+  link.id='deskFonts'
+  link.rel='stylesheet'
+  link.href='https://api.fontshare.com/v2/css?f[]=zodiak@400,500,700&f[]=switzer@400,500,600&display=swap'
+  document.head.append(link)
+ },[!!user,preview])
+ const generation=useRef(0)
+ const [checking,check]=state(true),[offline,setOffline]=state(false)
  async function refresh(){
-  fail('')
-  try{
-   const [publicJobs,profile,applications,own,bookmarks,documents]=await Promise.all([
-    all('jobs'),user?api(role+'profile'):{},user?all(role+'applications'):[],hr?all(role+'jobs'):[],
-    user&&!hr?api(role+'saved'):[],user&&!hr?api(role+'resumes'):[]])
-   if(user)notify(await api('activity'))
-   setJobs(publicJobs);profileSet(profile);track(applications);posts(own);save(bookmarks);files(documents)
-  }catch(e){fail(e.message)}finally{load(false)}
+  const token=++generation.current
+  const current=()=>token===generation.current
+  fail('');check(true);setOffline(false)
+  all('jobs').then(data=>{if(current())setJobs(data)})
+   .catch(()=>{if(current())setOffline(true)})
+   .finally(()=>{if(current())check(false)})
+  if(!user){load(false);return}
+  async function update(request,apply){
+   try{const data=await request;if(current())apply(data)}
+   catch(e){if(current())fail(e.message)}
+  }
+  const core=[update(all(role+'applications'),track),update(api(role+'profile'),profileSet)]
+  if(hr)core.push(update(all(role+'jobs'),posts))
+  else{
+   update(api(role+'saved'),save)
+   update(api(role+'resumes'),files)
+  }
+  update(api('activity'),notify)
+  await Promise.all(core)
+  if(current())load(false)
  }
- useEffect(()=>{if(preview)return;refresh().then(()=>{if(location.hash.startsWith('#job/'))openJob(location.hash.slice(5))})},[preview])
+ useEffect(()=>{
+  if(preview)return
+  refresh()
+  if(location.hash.startsWith('#job/'))openJob(location.hash.slice(5))
+  return ()=>{generation.current++}
+ },[preview])
  function nav(p){
   if(!user&&!preview&&!['Explore','Match lab'].includes(p)){modal('Sign in');return}
   modal('');go(p);window.scrollTo(0,0)
  }
- function openJob(id){run(async()=>{pick(await api('jobs/'+id));modal('Role details')})}
+ function openJob(id){
+  const demo=practice.find(j=>j.id===id)
+  if(demo){pick({...demo,...jobs.find(j=>j.id===id)});modal('Role details');return}
+  run(async()=>{pick(await api('jobs/'+id));modal('Role details')})}
  async function mutate(url,method,data,message){
   await api(url,method,data);modal('');toast(message);await refresh()
  }
@@ -133,7 +167,8 @@ export default function App(){
  function match(j){pick(j);result(null);step(0);nav('Match lab')}
  const menu=['Explore','Saved','Applications','Match lab']
  const onBoard=page==='Explore'&&outside
- const waiting=page==='My listings'?loading:onBoard?!directory:loading||(page==='Saved'&&needsFeed&&!directory)
+ const boardBusy=needsFeed&&(!directory||directory.pending>0)
+ const waiting=page==='My listings'?loading:onBoard?boardBusy&&!employerJobs.length:page==='Saved'?loading||boardBusy:checking&&real
  const filtered=(page==='My listings'?mine:page==='Saved'?combined:onBoard?employerJobs:jobs).filter(j=>page==='My listings'||((!real||!sample(j))&&(page!=='Saved'||pinned(j))&&
  [j.title,j.company.name,...j.requiredSkills].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&
  (j.location||'').toLowerCase().includes(loc.trim().toLowerCase())&&(!mode||j.remoteType===mode)&&(!type||j.employmentType===type)))
@@ -209,12 +244,14 @@ export default function App(){
  <div className="row viewOpts"><span>Sort by</span><select aria-label="Sort jobs" value={sort} onChange={e=>order(e.target.value)}><option>Recent</option><option>Experience</option><option>Company</option><option value="Skills">Skill match</option></select><div className="layouts"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><Rows3/></button></div></div>}</div>
  {page!=='My listings'&&<div className="filters">{['',...modes].map((m,i)=><button key={m} aria-pressed={mode===m} className={mode===m?'chosen':'outline'} onClick={()=>work(m)}>{[<Briefcase/>,<House/>,<PanelsTopLeft/>,<Building/>][i]}{m?label(m):'All jobs'}</button>)}
  <select aria-label="Employment type" value={type} onChange={e=>kind(e.target.value)}><option value="">Job type</option>{options(types)}</select>
- {onBoard?<button className="outline" disabled={!directory} onClick={()=>{receive(null);syncNow(x=>x+1)}}><RotateCw/>Refresh</button>:<button className={real?'chosen':'outline'} onClick={()=>onlyReal(!real)}>{real&&<Check/>}Hide samples</button>}
+ {onBoard?<button className="outline" disabled={boardBusy} onClick={()=>{clearBoards();receive(null);syncNow(x=>x+1)}}><RotateCw/>Refresh</button>:<button className={real?'chosen':'outline'} onClick={()=>onlyReal(!real)}>{real&&<Check/>}Hide samples</button>}
  {(q||mode||type||loc||real)&&<button onClick={clear}>Clear filters</button>}</div>}
   {sort==='Skills'&&page!=='My listings'&&<label className="skillbox">Rank by your skills
  <input value={skills} placeholder="Enter comma-separated skills, e.g. Java, React, SQL" onChange={e=>preferences(e.target.value)}/>
  <small>Percentage of recognised job skills on your list. Your list stays in this tab.</small></label>}
  {page!=='My listings'&&<Compare jobs={combined.filter(j=>compare.includes(j.id))} open={showRole} toggle={toggle} pay={pay} label={label}/>}
+ {page==='Explore'&&!outside&&offline&&<p role="status">Live listings could not refresh. <button onClick={refresh}>Retry</button></p>}
+ {boardBusy&&employerJobs.length>0&&<small role="status">Checking more employers…</small>}
  {needsFeed&&directory?.failed.length>0&&<p role="alert">Unavailable · {directory.failed.join(', ')}</p>}
  <div className={list?'stack':'grid'}>{filtered.slice(0,limit).map((j,i)=><article className="card" key={j.id} data-selected={compare.includes(j.id)}>
  <div className={'cardTop hue'+(i%6)}>
@@ -225,7 +262,8 @@ export default function App(){
  <div className="between foot"><b>{pay(j)}</b>{page==='My listings'?<button onClick={()=>run(()=>mutate('recruiter/jobs/'+j.id+'/status?status='+(j.status==='PUBLISHED'?'CLOSED':'PUBLISHED'),'PATCH',undefined,'Listing updated'))}>{j.status==='PUBLISHED'?'Close listing':'Reopen'}</button>:<button className="soft" onClick={()=>showRole(j.id)}>View job <ArrowUpRight/></button>}</div>
  </article>)}</div>
  {filtered.length>limit&&<button className="loadMore outline" onClick={()=>more(n=>n+9)}>Show more jobs <Plus/></button>}
- {waiting?<><div className="grid skeleton" aria-hidden="true">{[0,1,2].map(i=><div key={i}/>)}</div><p role="status">{onBoard?'Checking employer boards…':'Loading openings… The free API may take up to two minutes to wake up.'}</p></>:!filtered.length&&<div className="panel"><h3>{page==='Saved'?'No saved jobs here yet':page==='My listings'?'Publish your first role':'No matching jobs'}</h3><button onClick={()=>{clear();nav('Explore')}}>Browse all jobs <ArrowRight/></button></div>}</>}
+ {checking&&page==='Explore'&&!outside&&!real&&<small role="status">Checking for live listings…</small>}
+ {waiting?<><div className="grid skeleton" aria-hidden="true">{[0,1,2].map(i=><div key={i}/>)}</div><p role="status">{onBoard?'Checking employer boards…':'Loading openings… The free API may take up to two minutes to wake up.'}</p></>:!filtered.length&&!boardBusy&&!(checking&&page==='Explore'&&!outside)&&<div className="panel"><h3>{page==='Saved'?'No saved jobs here yet':page==='My listings'?'Publish your first role':'No matching jobs'}</h3><button onClick={()=>{clear();nav('Explore')}}>Browse all jobs <ArrowRight/></button></div>}</>}
  {page==='Account'&&<>
  <div className="between line"><h2>My account</h2><button onClick={()=>run(async()=>{try{await api('auth/logout','POST',{refreshToken:session().refreshToken})}finally{login(null);location.href='/'}})}><LogOut/>Sign out</button></div>
  <div className="split"><section className="panel"><UserRound/><h2>{profile.fullName}</h2><p>{profile.email}</p><p>{profile.headline||profile.title} {profile.location}</p><p>{profile.about}</p><button className="soft" onClick={()=>modal('Profile')}>Edit profile</button></section>
